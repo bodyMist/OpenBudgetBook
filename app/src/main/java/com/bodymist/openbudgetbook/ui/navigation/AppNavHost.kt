@@ -5,6 +5,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -13,6 +15,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -27,6 +32,7 @@ import com.bodymist.openbudgetbook.feature.ledger.LedgerGraphRoute
 import com.bodymist.openbudgetbook.feature.ledger.ledgerGraph
 import com.bodymist.openbudgetbook.feature.settings.settingsGraph
 import com.bodymist.openbudgetbook.feature.stats.statsGraph
+import com.bodymist.openbudgetbook.ui.common.LocalAppContainer
 
 /**
  * Root scaffold: bottom NavigationBar + NavHost.
@@ -77,6 +83,8 @@ private fun AppNavigationBar(
     currentDestination: NavDestination?,
     onSelect: (TopLevelDestination) -> Unit,
 ) {
+    val pendingCount by LocalAppContainer.current.budgetRepository.observePendingNotificationCount()
+        .collectAsStateWithLifecycle(initialValue = 0)
     NavigationBar {
         TopLevelDestination.entries.forEach { destination ->
             val selected = currentDestination.isInTab(destination)
@@ -84,10 +92,23 @@ private fun AppNavigationBar(
                 selected = selected,
                 onClick = { onSelect(destination) },
                 icon = {
-                    Icon(
-                        imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
-                        contentDescription = null,
-                    )
+                    // 더보기 tab hosts the notification inbox: badge the number of unreviewed captures.
+                    val badgeCount = if (destination == TopLevelDestination.MORE) pendingCount else 0
+                    BadgedBox(
+                        badge = {
+                            if (badgeCount > 0) {
+                                val label = if (badgeCount > 99) "99+" else badgeCount.toString()
+                                Badge(Modifier.semantics { contentDescription = "확인할 알림 ${badgeCount}건" }) {
+                                    Text(label)
+                                }
+                            }
+                        },
+                    ) {
+                        Icon(
+                            imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
+                            contentDescription = null,
+                        )
+                    }
                 },
                 label = { Text(stringResource(destination.labelRes)) },
             )

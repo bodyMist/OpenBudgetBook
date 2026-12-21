@@ -1,5 +1,6 @@
 package com.bodymist.openbudgetbook.feature.stats
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -125,6 +126,7 @@ class StatsCategoryDetailViewModel(
 fun StatsCategoryDetailScreen(
     route: StatsCategoryDetailRoute,
     onBack: () -> Unit,
+    onEditTransaction: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel = appViewModel(key = "statsCategory_${route.categoryId}_${route.type}") {
@@ -211,7 +213,7 @@ fun StatsCategoryDetailScreen(
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 }
                 items(day.items, key = { "tx_${it.transaction.id}" }) { detail ->
-                    CategoryTransactionRow(detail, typeColor)
+                    CategoryTransactionRow(detail, typeColor, onClick = { onEditTransaction(detail.transaction.id) })
                 }
             }
         }
@@ -219,11 +221,15 @@ fun StatsCategoryDetailScreen(
 }
 
 @Composable
-private fun CategoryTransactionRow(detail: TransactionDetail, amountColor: androidx.compose.ui.graphics.Color) {
+private fun CategoryTransactionRow(
+    detail: TransactionDetail,
+    amountColor: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit,
+) {
     val tx = detail.transaction
     val time = DateFormatters.formatTime(DateFormatters.toLocalDateTime(tx.dateEpochMillis))
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {

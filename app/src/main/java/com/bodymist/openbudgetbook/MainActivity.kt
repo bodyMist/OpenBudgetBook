@@ -11,13 +11,14 @@ import androidx.compose.runtime.getValue
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bodymist.openbudgetbook.data.preferences.UserPreferences
+import com.bodymist.openbudgetbook.feature.settings.security.AppLockGate
 import com.bodymist.openbudgetbook.ui.common.LocalAppContainer
 import com.bodymist.openbudgetbook.ui.navigation.OpenBudgetBookAppRoot
 import com.bodymist.openbudgetbook.ui.theme.OpenBudgetBookTheme
 import com.bodymist.openbudgetbook.ui.theme.isDark
 
 /**
- * Single activity. Extends [FragmentActivity] so Stage 2 can show `BiometricPrompt` for app lock.
+ * Single activity. Extends [FragmentActivity] so [AppLockGate] can show `BiometricPrompt`.
  */
 class MainActivity : FragmentActivity() {
 
@@ -42,7 +43,10 @@ class MainActivity : FragmentActivity() {
 
             CompositionLocalProvider(LocalAppContainer provides container) {
                 OpenBudgetBookTheme(darkTheme = darkTheme) {
-                    OpenBudgetBookAppRoot()
+                    // PIN / biometric lock guards app entry; content keeps its saved state while locked.
+                    AppLockGate {
+                        OpenBudgetBookAppRoot()
+                    }
                 }
             }
         }

@@ -6,6 +6,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navigation
 import androidx.navigation.toRoute
 import com.bodymist.openbudgetbook.data.db.TransactionType
+import com.bodymist.openbudgetbook.feature.ledger.TransactionEditorRoute
 import kotlinx.serialization.Serializable
 
 /** Nested graph of the tab. Add sub-destinations inside [statsGraph] without touching AppNavHost. */
@@ -56,6 +57,10 @@ fun NavGraphBuilder.statsGraph(navController: NavHostController) {
             StatsCategoryDetailScreen(
                 route = entry.toRoute<StatsCategoryDetailRoute>(),
                 onBack = { navController.popBackStack() },
+                // The editor lives in the ledger graph; Back returns here and the list refreshes via Flow.
+                onEditTransaction = { id ->
+                    navController.navigate(TransactionEditorRoute(transactionId = id, initialDateMillis = null))
+                },
             )
         }
     }

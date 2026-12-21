@@ -1,5 +1,6 @@
 package com.bodymist.openbudgetbook.feature.assets
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -120,6 +121,7 @@ fun AccountDetailScreen(
     accountId: Long,
     onBack: () -> Unit,
     onEdit: () -> Unit,
+    onEditTransaction: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel = appViewModel(key = "accountDetail_$accountId") { AccountDetailViewModel(it.budgetRepository, accountId) }
@@ -201,7 +203,7 @@ fun AccountDetailScreen(
                 item(key = "empty") { CenteredHint("내역이 없습니다.") }
             }
             items(state.lines, key = { "tx_${it.detail.transaction.id}" }) { line ->
-                AccountLineRow(line, accountId)
+                AccountLineRow(line, accountId, onClick = { onEditTransaction(line.detail.transaction.id) })
             }
         }
     }
@@ -254,7 +256,7 @@ private fun FlowCell(label: String, value: String, color: androidx.compose.ui.gr
 }
 
 @Composable
-private fun AccountLineRow(line: AccountDetailLine, accountId: Long) {
+private fun AccountLineRow(line: AccountDetailLine, accountId: Long, onClick: () -> Unit) {
     val colors = OpenBudgetBookTheme.budgetColors
     val tx = line.detail.transaction
     val date = DateFormatters.toLocalDate(tx.dateEpochMillis)
@@ -275,7 +277,7 @@ private fun AccountLineRow(line: AccountDetailLine, accountId: Long) {
         line.signedAmount >= 0 -> colors.income
         else -> colors.expense
     }
-    Column {
+    Column(Modifier.clickable(onClick = onClick)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
