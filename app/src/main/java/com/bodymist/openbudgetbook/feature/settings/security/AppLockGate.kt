@@ -22,8 +22,7 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.bodymist.openbudgetbook.ui.common.LocalAppContainer
+import com.bodymist.openbudgetbook.data.preferences.UserPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -31,10 +30,8 @@ import kotlinx.coroutines.withContext
 internal const val AUTHENTICATORS = BiometricManager.Authenticators.BIOMETRIC_WEAK
 
 @Composable
-fun AppLockGate(content: @Composable () -> Unit) {
-    val settings = LocalAppContainer.current.settingsRepository
-    val prefs by settings.preferences.collectAsStateWithLifecycle(initialValue = null)
-    val current = prefs ?: return
+fun AppLockGate(preferences: UserPreferences?, content: @Composable () -> Unit) {
+    val current = preferences ?: return
     val activity = LocalActivity.current as? FragmentActivity
     val state = rememberSaveableStateHolder()
     var unlocked by remember(current.pinHash, current.lockEnabled) { mutableStateOf(false) }

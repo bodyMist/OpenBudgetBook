@@ -178,8 +178,12 @@ class AccountEditorViewModel(
                 form.update { it.copy(groupId = it.groupId ?: firstGroup?.id, isCreditCard = AccountMath.defaultsToCreditCard(firstGroup?.type)) }
             } else {
                 val account = repository.getAccount(accountId)
+                if (account == null) {
+                    _events.send(AccountEditorEvent.Deleted)
+                    return@launch
+                }
                 original = account
-                if (account != null) form.value = account.toForm()
+                form.value = account.toForm()
             }
             flags.update { it.copy(loaded = true) }
         }
@@ -219,6 +223,7 @@ class AccountEditorViewModel(
     fun setArchived(value: Boolean) = form.update { it.copy(isArchived = value) }
 
     fun save() {
+        if (!flags.value.loaded || flags.value.saving) return
         val f = form.value
         if (f.name.isBlank()) {
             flags.update { it.copy(nameError = true) }
@@ -228,7 +233,6 @@ class AccountEditorViewModel(
             _events.trySend(AccountEditorEvent.Failed("계좌 그룹을 선택하세요."))
             return
         }
-        if (flags.value.saving) return
         flags.update { it.copy(saving = true) }
         viewModelScope.launch {
             try {
@@ -253,15 +257,16 @@ class AccountEditorViewModel(
                 )
                 _events.send(AccountEditorEvent.Saved)
             } catch (e: IllegalArgumentException) {
-                _events.send(AccountEditorEvent.Failed(e.message ?: "저장하지 못했습니다."))
-            } finally {
                 flags.update { it.copy(saving = false) }
+                _events.send(AccountEditorEvent.Failed(e.message ?: "저장하지 못했습니다."))
             }
         }
     }
 
     fun delete() {
         val account = original ?: return
+        if (flags.value.saving) return
+        flags.update { it.copy(saving = true) }
         viewModelScope.launch {
             repository.deleteAccount(account)
             _events.send(AccountEditorEvent.Deleted)

@@ -17,9 +17,12 @@ import com.bodymist.openbudgetbook.data.db.TransactionEntity
 import com.bodymist.openbudgetbook.data.db.TransactionSource
 import com.bodymist.openbudgetbook.data.db.TransactionType
 import com.bodymist.openbudgetbook.ui.common.DateFormatters
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import java.time.LocalDate
 import java.time.ZoneId
 
 /** A budget line with the amount already spent in its month. */
@@ -40,6 +43,7 @@ class BudgetRepository(
     private val database: BudgetDatabase,
     private val clock: () -> Long = System::currentTimeMillis,
     private val zoneProvider: () -> ZoneId = ZoneId::systemDefault,
+    val monthStartDay: Int = 1,
 ) {
     private val groupDao = database.accountGroupDao()
     private val accountDao = database.accountDao()
@@ -50,8 +54,12 @@ class BudgetRepository(
 
     // ---------------------------------------------------------------- Transactions
 
+    fun currentPeriod(): String = DateFormatters.periodYearMonthOf(LocalDate.now(zoneProvider()), monthStartDay)
+
+    fun periodRange(yearMonth: String) = DateFormatters.periodRange(yearMonth, monthStartDay, zoneProvider())
+
     fun observeTransactionsByYearMonth(yearMonth: String): Flow<List<TransactionDetail>> =
-        transactionDao.observeByYearMonth(yearMonth)
+        periodRange(yearMonth).let { observeTransactionsInRange(it.startMillis, it.endMillis) }
 
     /** [startMillis] inclusive, [endMillis] exclusive. */
     fun observeTransactionsInRange(startMillis: Long, endMillis: Long): Flow<List<TransactionDetail>> =
@@ -63,8 +71,8 @@ class BudgetRepository(
     fun observeTransactionsByAccountInRange(accountId: Long, startMillis: Long, endMillis: Long) =
         transactionDao.observeByAccountAndDateRange(accountId, startMillis, endMillis)
 
-    fun observeTransactionsByCategory(categoryId: Long, yearMonth: String): Flow<List<TransactionDetail>> =
-        transactionDao.observeByCategoryAndYearMonth(categoryId, yearMonth)
+    fun observeTransactionsByCategory(categoryId: Long?, yearMonth: String, type: TransactionType): Flow<List<TransactionDetail>> =
+        periodRange(yearMonth).let { transactionDao.observeCategoryInRange(categoryId, type, it.startMillis, it.endMillis) }
 
     fun searchTransactions(query: String): Flow<List<TransactionDetail>> =
         transactionDao.search(query.trim().replace("%", "").replace("_", ""))
@@ -74,7 +82,7 @@ class BudgetRepository(
     suspend fun getTransaction(id: Long): TransactionEntity? = transactionDao.getById(id)
 
     fun observeCategoryTotals(yearMonth: String, type: TransactionType): Flow<List<CategoryTotal>> =
-        transactionDao.observeCategoryTotals(yearMonth, type)
+        periodRange(yearMonth).let { observeCategoryTotalsInRange(it.startMillis, it.endMillis, type) }
 
     fun observeCategoryTotalsInRange(startMillis: Long, endMillis: Long, type: TransactionType) =
         transactionDao.observeCategoryTotalsInRange(startMillis, endMillis, type)
@@ -83,32 +91,59 @@ class BudgetRepository(
      * Income / expense per month from [fromYearMonth] to [toYearMonth] inclusive.
      * Months without entries are filled with zeros so charts get a continuous axis.
      */
-    fun observeMonthlyTotals(fromYearMonth: String, toYearMonth: String): Flow<List<MonthlyTotal>> =
-        transactionDao.observeMonthlyTotals(fromYearMonth, toYearMonth).map { rows ->
-            val byMonth = rows.associateBy { it.yearMonth }
-            DateFormatters.yearMonthsBetween(fromYearMonth, toYearMonth).map { ym ->
-                byMonth[ym] ?: MonthlyTotal(ym, 0, 0)
+    fun observeMonthlyTotals(fromYearMonth: String, toYearMonth: String): Flow<List<MonthlyTotal>> {
+        val months = DateFormatters.yearMonthsBetween(fromYearMonth, toYearMonth)
+        val zone = zoneProvider()
+        val start = DateFormatters.periodRange(fromYearMonth, monthStartDay, zone).startMillis
+        val end = DateFormatters.periodRange(toYearMonth, monthStartDay, zone).endMillis
+        return transactionDao.observeAmountsInRange(start, end).map { rows ->
+            val totals = months.associateWith { MonthlyTotal(it, 0, 0) }.toMutableMap()
+            for (row in rows) {
+                val date = DateFormatters.toLocalDate(row.dateEpochMillis, zone)
+                val key = DateFormatters.periodYearMonthOf(date, monthStartDay)
+                val total = totals.getValue(key)
+                totals[key] = when (row.type) {
+                    TransactionType.INCOME -> total.copy(income = total.income + row.amount)
+                    TransactionType.EXPENSE -> total.copy(expense = total.expense + row.amount)
+                    TransactionType.TRANSFER -> continue
+                }
             }
-        }
+            totals.values.toList()
+        }.flowOn(Dispatchers.Default)
+    }
 
     fun observePeriodTotal(startMillis: Long, endMillis: Long): Flow<PeriodTotal> =
         transactionDao.observePeriodTotal(startMillis, endMillis)
 
     /** Inserts when `id == 0`, otherwise updates. Returns the row id. */
-    suspend fun saveTransaction(transaction: TransactionEntity): Long {
+    suspend fun saveTransaction(transaction: TransactionEntity): Long = database.withTransaction {
         val normalized = normalize(transaction)
-        return if (normalized.id == 0L) {
+        require(accountDao.getById(normalized.accountId) != null) { "자산을 다시 선택해 주세요." }
+        normalized.toAccountId?.let {
+            require(accountDao.getById(it) != null) { "입금 자산을 다시 선택해 주세요." }
+        }
+        normalized.categoryId?.let {
+            require(categoryDao.getById(it)?.type?.name == normalized.type.name) { "분류를 다시 선택해 주세요." }
+        }
+        checkCapacity(normalized.amount, transactionId = normalized.id)
+        if (normalized.id == 0L) {
             transactionDao.insert(normalized)
         } else {
+            require(transactionDao.getById(normalized.id) != null) { "내역을 찾을 수 없습니다." }
             transactionDao.update(normalized)
             normalized.id
         }
     }
 
+    private suspend fun checkCapacity(amount: Long, transactionId: Long = 0, accountId: Long = 0) {
+        val capacity = remainingCapacity(Long.MAX_VALUE, accountDao.openingMagnitude(accountId))
+        remainingCapacity(remainingCapacity(capacity, transactionDao.totalAmount(transactionId)), amount)
+    }
+
     suspend fun deleteTransaction(id: Long) = transactionDao.deleteById(id)
 
     private fun normalize(tx: TransactionEntity): TransactionEntity {
-        require(tx.amount > 0) { "amount must be positive" }
+        require(tx.amount in 1..MAX_TRANSACTION_AMOUNT) { "금액은 1원 이상 15자리 이하여야 합니다." }
         if (tx.type == TransactionType.TRANSFER) {
             requireNotNull(tx.toAccountId) { "transfer needs toAccountId" }
             require(tx.toAccountId != tx.accountId) { "transfer accounts must differ" }
@@ -158,10 +193,17 @@ class BudgetRepository(
         groupDao.delete(group)
     }
 
-    suspend fun saveAccount(account: AccountEntity): Long {
+    suspend fun saveAccount(account: AccountEntity): Long = database.withTransaction {
         require(account.name.isNotBlank()) { "account name is blank" }
+        require(groupDao.getById(account.groupId) != null) { "계좌 그룹을 다시 선택해 주세요." }
+        require(account.id == 0L || accountDao.getById(account.id) != null) { "계좌를 찾을 수 없습니다." }
+        account.linkedAccountId?.let {
+            require(it != account.id && accountDao.getById(it) != null) { "결제 계좌를 다시 선택해 주세요." }
+        }
+        checkCapacity(account.initialBalance, accountId = account.id)
         val normalized = if (account.isCreditCard) account else account.copy(billingDay = null, paymentDay = null)
-        return if (normalized.id == 0L) accountDao.insert(normalized) else accountDao.update(normalized).let { normalized.id }
+        require(listOfNotNull(normalized.billingDay, normalized.paymentDay).all { it in 1..31 })
+        if (normalized.id == 0L) accountDao.insert(normalized) else accountDao.update(normalized).let { normalized.id }
     }
 
     suspend fun setAccountArchived(id: Long, archived: Boolean) = accountDao.setArchived(id, archived)
@@ -170,6 +212,7 @@ class BudgetRepository(
     suspend fun deleteAccount(account: AccountEntity) = database.withTransaction {
         transactionDao.deleteByAccount(account.id)
         accountDao.clearLinksTo(account.id)
+        notificationDao.clearAccount(account.id)
         accountDao.delete(account)
     }
 
@@ -192,6 +235,7 @@ class BudgetRepository(
     /** Deletes the category; its transactions become uncategorized and its budgets are removed. */
     suspend fun deleteCategory(category: CategoryEntity) = database.withTransaction {
         transactionDao.clearCategory(category.id)
+        notificationDao.clearCategory(category.id)
         budgetDao.deleteByCategory(category.id)
         categoryDao.delete(category)
     }
@@ -205,7 +249,7 @@ class BudgetRepository(
     /** Budgets of [yearMonth] with the expense spent against each (overall = all expenses). */
     fun observeBudgetProgress(yearMonth: String): Flow<List<BudgetProgress>> = combine(
         budgetDao.observeByYearMonth(yearMonth),
-        transactionDao.observeCategoryTotals(yearMonth, TransactionType.EXPENSE),
+        observeCategoryTotals(yearMonth, TransactionType.EXPENSE),
         categoryDao.observeAll(),
     ) { budgets, totals, categories ->
         val spentByCategory = totals.associate { it.categoryId to it.total }
@@ -222,6 +266,9 @@ class BudgetRepository(
 
     /** Creates or replaces the budget for ([yearMonth], [categoryId]); amount <= 0 removes it. */
     suspend fun setBudget(yearMonth: String, categoryId: Long?, amount: Long) = database.withTransaction {
+        if (categoryId != null && amount > 0) {
+            require(categoryDao.getById(categoryId)?.type == CategoryType.EXPENSE) { "지출 분류를 다시 선택해 주세요." }
+        }
         val existing = budgetDao.find(yearMonth, categoryId)
         when {
             amount <= 0 -> existing?.let { budgetDao.delete(it) }
@@ -303,7 +350,7 @@ class BudgetRepository(
             installmentMonths = installmentMonths,
             source = TransactionSource.NOTIFICATION,
         )
-        val id = transactionDao.insert(normalize(tx))
+        val id = saveTransaction(tx)
         notificationDao.updateStatus(n.id, NotificationStatus.APPROVED)
         id
     }

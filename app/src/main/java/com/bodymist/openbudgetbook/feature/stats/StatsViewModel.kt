@@ -83,7 +83,7 @@ private data class StatsSelection(
 @OptIn(ExperimentalCoroutinesApi::class)
 class StatsViewModel(
     private val repository: BudgetRepository,
-    initialYearMonth: String = DateFormatters.currentYearMonth(),
+    initialYearMonth: String = repository.currentPeriod(),
 ) : ViewModel() {
 
     private val selection = MutableStateFlow(

@@ -41,6 +41,7 @@ import com.bodymist.openbudgetbook.data.repository.BudgetRepository
 import com.bodymist.openbudgetbook.ui.common.CategoryIconMapper
 import com.bodymist.openbudgetbook.ui.common.CurrencyFormatter
 import com.bodymist.openbudgetbook.ui.common.DateFormatters
+import com.bodymist.openbudgetbook.ui.common.LocalPeriodRepository
 import com.bodymist.openbudgetbook.ui.common.appViewModel
 import com.bodymist.openbudgetbook.ui.theme.OpenBudgetBookTheme
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -83,23 +84,14 @@ class StatsCategoryDetailViewModel(
 ) : ViewModel() {
     private val yearMonth = MutableStateFlow(route.yearMonth)
     private val type = route.transactionType
-    private val isUncategorized = route.categoryId == StatsCategoryDetailRoute.UNCATEGORIZED_ID
 
     private val category = repository.observeCategories().map { list -> list.firstOrNull { it.id == route.categoryId } }
 
     private val transactions = yearMonth.flatMapLatest { ym ->
-        if (isUncategorized) {
-            repository.observeTransactionsByYearMonth(ym).map { list ->
-                list.filter { it.transaction.categoryId == null && it.transaction.type == type }
-            }
-        } else {
-            repository.observeTransactionsByCategory(route.categoryId, ym).map { list ->
-                list.filter { it.transaction.type == type }
-            }
-        }
+        repository.observeTransactionsByCategory(route.nullableCategoryId, ym, type).map { ym to it }
     }
 
-    val uiState: StateFlow<CategoryDetailUiState> = combine(yearMonth, category, transactions) { ym, cat, list ->
+    val uiState: StateFlow<CategoryDetailUiState> = combine(category, transactions) { cat, (ym, list) ->
         CategoryDetailUiState(
             name = cat?.name ?: route.categoryName,
             iconKey = cat?.iconKey,
@@ -129,8 +121,9 @@ fun StatsCategoryDetailScreen(
     onEditTransaction: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val viewModel = appViewModel(key = "statsCategory_${route.categoryId}_${route.type}") {
-        StatsCategoryDetailViewModel(it.budgetRepository, route)
+    val reports = LocalPeriodRepository.current
+    val viewModel = appViewModel(key = "statsCategory_${route.categoryId}_${route.type}_${reports.monthStartDay}") {
+        StatsCategoryDetailViewModel(reports, route)
     }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()

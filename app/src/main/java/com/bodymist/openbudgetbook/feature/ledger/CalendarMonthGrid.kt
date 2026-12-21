@@ -30,15 +30,16 @@ data class CalendarMonthGrid(
 
     companion object {
         /** Builds the grid; Korean calendars start on Sunday (일 ~ 토). */
-        fun of(month: YearMonth, firstDayOfWeek: DayOfWeek = DayOfWeek.SUNDAY): CalendarMonthGrid {
-            val first = month.atDay(1)
+        fun of(month: YearMonth, firstDayOfWeek: DayOfWeek = DayOfWeek.SUNDAY, monthStartDay: Int = 1): CalendarMonthGrid {
+            val first = month.atDay(monthStartDay)
+            val end = first.plusMonths(1)
             val leading = Math.floorMod(first.dayOfWeek.value - firstDayOfWeek.value, 7)
             val total = leading + month.lengthOfMonth()
             val rows = (total + 6) / 7
             val start = first.minusDays(leading.toLong())
             val cells = List(rows * 7) { i ->
                 val date = start.plusDays(i.toLong())
-                CalendarCell(date, YearMonth.from(date) == month)
+                CalendarCell(date, date >= first && date < end)
             }
             return CalendarMonthGrid(month, firstDayOfWeek, cells.chunked(7))
         }

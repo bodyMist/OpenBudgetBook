@@ -99,7 +99,7 @@ object StatsChartMath {
     fun niceAxis(maxValue: Long, targetTicks: Int = 4): AxisScale {
         val ticks = targetTicks.coerceAtLeast(1)
         if (maxValue <= 0L) return AxisScale(max = DEFAULT_STEP * ticks, step = DEFAULT_STEP)
-        val raw = (maxValue + ticks - 1) / ticks
+        val raw = (maxValue - 1) / ticks + 1
         var magnitude = 1L
         while (magnitude <= raw / 10) magnitude *= 10
         // 10 × magnitude > raw always holds, so `first` never fails. 2.5 is skipped below 10.
@@ -108,7 +108,8 @@ object StatsChartMath {
             .filter { it >= 1.0 && it == kotlin.math.floor(it) }
             .map { it.toLong() }
             .first { it >= raw }
-        val max = ((maxValue + step - 1) / step) * step
+        val intervals = (maxValue - 1) / step + 1
+        val max = if (intervals > Long.MAX_VALUE / step) Long.MAX_VALUE else intervals * step
         return AxisScale(max = max, step = step)
     }
 

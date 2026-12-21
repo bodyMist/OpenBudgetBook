@@ -1,5 +1,6 @@
 package com.bodymist.openbudgetbook.feature.ledger
 
+import com.bodymist.openbudgetbook.data.repository.MAX_TRANSACTION_AMOUNT
 import com.bodymist.openbudgetbook.ui.common.CurrencyFormatter
 import java.math.BigDecimal
 import java.math.MathContext
@@ -34,7 +35,7 @@ object CalculatorEvaluator {
     val operators: Set<Char> = setOf(PLUS, MINUS, TIMES, DIVIDE)
 
     /** Largest amount accepted; keeps sums well inside [Long] and formatted text readable. */
-    const val MAX_AMOUNT: Long = 999_999_999_999_999L
+    const val MAX_AMOUNT: Long = MAX_TRANSACTION_AMOUNT
 
     private val context = MathContext.DECIMAL128
     private val maxValue = BigDecimal.valueOf(MAX_AMOUNT)

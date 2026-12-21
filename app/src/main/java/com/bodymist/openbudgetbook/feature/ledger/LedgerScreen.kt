@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bodymist.openbudgetbook.data.preferences.LedgerSubTab
 import com.bodymist.openbudgetbook.ui.common.DateFormatters
+import com.bodymist.openbudgetbook.ui.common.LocalPeriodRepository
 import com.bodymist.openbudgetbook.ui.common.appViewModel
 
 private val LedgerSubTab.label: String
@@ -55,7 +56,10 @@ fun LedgerScreen(
     onOpenSearch: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val viewModel = appViewModel { LedgerViewModel(it.budgetRepository, it.settingsRepository) }
+    val reports = LocalPeriodRepository.current
+    val viewModel = appViewModel(key = "ledger-${reports.monthStartDay}") {
+        LedgerViewModel(reports, it.settingsRepository)
+    }
     val selection by viewModel.selection.collectAsStateWithLifecycle()
     val month by viewModel.month.collectAsStateWithLifecycle()
     val monthlyTotals by viewModel.monthlyTotals.collectAsStateWithLifecycle()
@@ -131,6 +135,7 @@ fun LedgerScreen(
                         )
                         LedgerSubTab.CALENDAR -> LedgerCalendarTab(
                             month = month,
+                            monthStartDay = reports.monthStartDay,
                             selectedDate = selection.selectedDate,
                             onSelectDate = viewModel::selectDate,
                             onEdit = onEditTransaction,
@@ -139,6 +144,7 @@ fun LedgerScreen(
                         LedgerSubTab.MONTHLY -> LedgerMonthlyTab(
                             totals = monthlyTotals,
                             activeYearMonth = selection.yearMonth,
+                            monthStartDay = reports.monthStartDay,
                             onOpenMonth = viewModel::openMonth,
                         )
                         LedgerSubTab.SUMMARY -> LedgerSummaryTab(

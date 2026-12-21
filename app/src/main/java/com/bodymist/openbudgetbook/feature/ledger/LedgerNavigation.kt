@@ -1,5 +1,6 @@
 package com.bodymist.openbudgetbook.feature.ledger
 
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
@@ -45,7 +46,7 @@ fun NavGraphBuilder.ledgerGraph(navController: NavHostController) {
             TransactionEditorScreen(
                 transactionId = route.transactionId,
                 initialDateMillis = route.initialDateMillis,
-                onClose = { navController.popBackStack() },
+                onClose = { navController.closeEditor(entry) },
             )
         }
         composable<LedgerSearchRoute> {
@@ -55,4 +56,9 @@ fun NavGraphBuilder.ledgerGraph(navController: NavHostController) {
             )
         }
     }
+}
+
+/** Back may already have closed this editor while a database write was finishing. */
+internal fun NavHostController.closeEditor(entry: NavBackStackEntry) {
+    if (currentBackStackEntry === entry) popBackStack()
 }

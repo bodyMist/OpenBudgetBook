@@ -48,13 +48,16 @@ import java.time.LocalDate
 @Composable
 fun LedgerCalendarTab(
     month: LedgerMonthData,
+    monthStartDay: Int,
     selectedDate: LocalDate,
     onSelectDate: (LocalDate) -> Unit,
     onEdit: (Long) -> Unit,
     onAddForSelectedDate: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val grid = remember(month.yearMonth) { CalendarMonthGrid.of(DateFormatters.parseYearMonth(month.yearMonth)) }
+    val grid = remember(month.yearMonth, monthStartDay) {
+        CalendarMonthGrid.of(DateFormatters.parseYearMonth(month.yearMonth), monthStartDay = monthStartDay)
+    }
     val dayItems = remember(month.sections, selectedDate) {
         month.sections.firstOrNull { it.date == selectedDate }
     }

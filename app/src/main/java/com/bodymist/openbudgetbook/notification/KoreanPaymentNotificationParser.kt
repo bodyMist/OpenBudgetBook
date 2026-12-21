@@ -3,6 +3,7 @@ package com.bodymist.openbudgetbook.notification
 import com.bodymist.openbudgetbook.data.db.AccountEntity
 import com.bodymist.openbudgetbook.data.db.CategoryEntity
 import com.bodymist.openbudgetbook.data.db.TransactionType
+import com.bodymist.openbudgetbook.data.repository.MAX_TRANSACTION_AMOUNT
 
 data class ParsedPaymentNotification(
     val amount: Long,
@@ -91,7 +92,7 @@ object KoreanPaymentNotificationParser {
             else -> return null
         }
         val money = amountPattern.findAll(cleaned).map { it.value.filter(Char::isDigit) }.distinct().singleOrNull()
-        val amount = money?.toLongOrNull()?.takeIf { it > 0 } ?: return null
+        val amount = money?.toLongOrNull()?.takeIf { it in 1..MAX_TRANSACTION_AMOUNT } ?: return null
         val installment = months.find(cleaned)?.groupValues?.get(1)?.toInt()?.takeIf { it > 1 }
         val merchant = cleaned.replace(amountPattern, " ").replace(months, " ")
             .replace(brandPattern, " ").replace(accountNumber, " ").replace(dateTime, " ")

@@ -29,6 +29,8 @@ data class StatsCategoryDetailRoute(
     val yearMonth: String,
     val type: String,
 ) {
+    val nullableCategoryId: Long? get() = categoryId.takeUnless { it == UNCATEGORIZED_ID }
+
     val transactionType: TransactionType
         get() = TransactionType.entries.firstOrNull { it.name == type } ?: TransactionType.EXPENSE
 

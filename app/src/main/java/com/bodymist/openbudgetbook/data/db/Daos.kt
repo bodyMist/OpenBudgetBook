@@ -73,6 +73,9 @@ interface AccountDao {
     @Query("SELECT COUNT(*) FROM accounts")
     suspend fun count(): Int
 
+    @Query("SELECT COALESCE(SUM(ABS(initialBalance)), 0) FROM accounts WHERE id != :exceptId")
+    suspend fun openingMagnitude(exceptId: Long): Long
+
     @Query("SELECT COUNT(*) FROM accounts WHERE groupId = :groupId")
     suspend fun countInGroup(groupId: Long): Int
 
@@ -154,8 +157,9 @@ interface TransactionDao {
     )
     fun observeByAccountAndDateRange(accountId: Long, startMillis: Long, endMillis: Long): Flow<List<TransactionDetail>>
 
-    @Query(DETAIL_SELECT + " WHERE t.categoryId = :categoryId AND t.yearMonth = :yearMonth" + ORDER)
-    fun observeByCategoryAndYearMonth(categoryId: Long, yearMonth: String): Flow<List<TransactionDetail>>
+    @Query(DETAIL_SELECT + " WHERE t.categoryId IS :categoryId AND t.type = :type" +
+        " AND t.dateEpochMillis >= :startMillis AND t.dateEpochMillis < :endMillis" + ORDER)
+    fun observeCategoryInRange(categoryId: Long?, type: TransactionType, startMillis: Long, endMillis: Long): Flow<List<TransactionDetail>>
 
     /** Case-insensitive (ASCII) LIKE search over title and memo. */
     @Query(
@@ -175,6 +179,9 @@ interface TransactionDao {
 
     @Query("SELECT * FROM transactions ORDER BY dateEpochMillis, id")
     suspend fun getAll(): List<TransactionEntity>
+
+    @Query("SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE id != :exceptId")
+    suspend fun totalAmount(exceptId: Long): Long
 
     // ----- Aggregates -----
 
@@ -204,19 +211,9 @@ interface TransactionDao {
     )
     fun observeCategoryTotalsInRange(startMillis: Long, endMillis: Long, type: TransactionType): Flow<List<CategoryTotal>>
 
-    /** Months with no entries are omitted; [fromYearMonth]..[toYearMonth] inclusive. */
-    @Query(
-        """
-        SELECT yearMonth,
-               COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amount ELSE 0 END), 0) AS income,
-               COALESCE(SUM(CASE WHEN type = 'EXPENSE' THEN amount ELSE 0 END), 0) AS expense
-        FROM transactions
-        WHERE yearMonth >= :fromYearMonth AND yearMonth <= :toYearMonth
-        GROUP BY yearMonth
-        ORDER BY yearMonth
-        """,
-    )
-    fun observeMonthlyTotals(fromYearMonth: String, toYearMonth: String): Flow<List<MonthlyTotal>>
+    @Query("SELECT dateEpochMillis, type, amount FROM transactions WHERE type != 'TRANSFER' " +
+        "AND dateEpochMillis >= :startMillis AND dateEpochMillis < :endMillis")
+    fun observeAmountsInRange(startMillis: Long, endMillis: Long): Flow<List<DatedAmount>>
 
     @Query(
         """
@@ -306,6 +303,12 @@ interface BudgetDao {
 
 @Dao
 interface PendingNotificationDao {
+    @Query("UPDATE pending_notifications SET matchedAccountId = NULL WHERE matchedAccountId = :id")
+    suspend fun clearAccount(id: Long)
+
+    @Query("UPDATE pending_notifications SET matchedCategoryId = NULL WHERE matchedCategoryId = :id")
+    suspend fun clearCategory(id: Long)
+
     @Query("SELECT * FROM pending_notifications WHERE status = :status ORDER BY receivedAt DESC")
     fun observeByStatus(status: NotificationStatus): Flow<List<PendingNotificationEntity>>
 

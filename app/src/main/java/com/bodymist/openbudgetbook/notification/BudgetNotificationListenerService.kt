@@ -32,6 +32,7 @@ class BudgetNotificationListenerService : NotificationListenerService() {
                     ?.takeIf { it.isNotBlank() } ?: extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
                 val parser = KoreanPaymentNotificationParser
                 val parsed = parser.parse(sbn.packageName, title, text) ?: return@launch
+                container.initialization.join()
                 val repo = container.budgetRepository
                 val db = container.database
                 db.withTransaction {

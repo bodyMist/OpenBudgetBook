@@ -3,8 +3,12 @@ package com.bodymist.openbudgetbook.ui.navigation
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -23,6 +27,7 @@ import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -37,7 +42,7 @@ import com.bodymist.openbudgetbook.ui.common.LocalAppContainer
 /**
  * Root scaffold: bottom NavigationBar + NavHost.
  *
- * Insets: the root Scaffold consumes only the bottom bar area. Each screen draws edge-to-edge
+ * The root handles side cutouts, landscape system bars and the bottom bar. Each screen draws edge-to-edge
  * and handles the status bar itself (e.g. via its own Scaffold/TopAppBar). On sub-screens the
  * bottom bar is hidden and screens receive the full system-bar insets.
  */
@@ -51,6 +56,7 @@ fun OpenBudgetBookAppRoot(
         TopLevelDestination.entries.any { currentDestination.hasRoute(it.homeRoute) }
 
     Scaffold(
+        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
             if (showBottomBar) {
@@ -70,12 +76,16 @@ fun OpenBudgetBookAppRoot(
             enterTransition = { fadeIn() },
             exitTransition = { fadeOut() },
         ) {
-            ledgerGraph(navController)
-            statsGraph(navController)
-            assetsGraph(navController)
-            settingsGraph(navController)
+            appDestinations(navController)
         }
     }
+}
+
+internal fun NavGraphBuilder.appDestinations(navController: NavHostController) {
+    ledgerGraph(navController)
+    statsGraph(navController)
+    assetsGraph(navController)
+    settingsGraph(navController)
 }
 
 @Composable

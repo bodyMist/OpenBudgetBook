@@ -11,6 +11,11 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -81,6 +86,7 @@ import com.bodymist.openbudgetbook.ui.common.CurrencyFormatter
 import com.bodymist.openbudgetbook.ui.common.DateFormatters
 import com.bodymist.openbudgetbook.ui.common.appViewModel
 import com.bodymist.openbudgetbook.ui.theme.OpenBudgetBookTheme
+import kotlinx.coroutines.flow.collectLatest
 
 private enum class EditorSheet { Account, ToAccount, Category, Date, Time }
 
@@ -113,7 +119,7 @@ fun TransactionEditorScreen(
     var confirmDelete by remember { mutableStateOf(false) }
 
     LaunchedEffect(viewModel) {
-        viewModel.events.collect { event ->
+        viewModel.events.collectLatest { event ->
             when (event) {
                 EditorEvent.Saved, EditorEvent.Deleted, EditorEvent.NotFound -> onClose()
                 EditorEvent.SavedAndContinue -> {
@@ -146,7 +152,18 @@ fun TransactionEditorScreen(
         sheet = target
     }
 
-    Scaffold(
+    EditorScaffold(
+        keypadVisible = keypadVisible,
+        keypad = {
+            CalculatorKeypad(
+                onKey = viewModel::onKey,
+                onDone = {
+                    viewModel.commitExpression()
+                    keypadVisible = false
+                },
+                accentColor = typeColor,
+            )
+        },
         topBar = {
             TopAppBar(
                 title = { Text(if (state.isEditing) "내역 수정" else "내역 추가") },
@@ -165,39 +182,21 @@ fun TransactionEditorScreen(
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = {
-            Box(Modifier.imePadding()) {
-                AnimatedVisibility(
-                    visible = keypadVisible,
-                    enter = slideInVertically { it } + fadeIn(),
-                    exit = slideOutVertically { it } + fadeOut(),
-                ) {
-                    CalculatorKeypad(
-                        onKey = viewModel::onKey,
-                        onDone = {
-                            viewModel.commitExpression()
-                            keypadVisible = false
-                        },
-                        accentColor = typeColor,
-                    )
-                }
-                if (!keypadVisible) {
-                    EditorActions(
-                        isEditing = state.isEditing,
-                        enabled = state.isLoaded && !state.isSaving,
-                        accentColor = typeColor,
-                        onSave = { viewModel.save() },
-                        onSaveAndContinue = { viewModel.save(continueEntry = true) },
-                    )
-                }
-            }
+        actions = {
+            EditorActions(
+                isEditing = state.isEditing,
+                enabled = state.isLoaded && !state.isSaving,
+                accentColor = typeColor,
+                onSave = { viewModel.save() },
+                onSaveAndContinue = { viewModel.save(continueEntry = true) },
+            )
         },
     ) { padding ->
         if (!state.isLoaded) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            return@Scaffold
+            return@EditorScaffold
         }
         Column(
             Modifier
@@ -344,6 +343,48 @@ fun TransactionEditorScreen(
     }
 }
 
+// Five keypad rows need 310dp before system bars. Leave room for the toolbar and amount.
+internal fun useSideKeypad(widthDp: Int, heightDp: Int) = widthDp >= 600 && heightDp < 560
+
+@Composable
+private fun EditorScaffold(
+    keypadVisible: Boolean,
+    keypad: @Composable () -> Unit,
+    topBar: @Composable () -> Unit,
+    snackbarHost: @Composable () -> Unit,
+    actions: @Composable () -> Unit,
+    content: @Composable (PaddingValues) -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val side = useSideKeypad(maxWidth.value.toInt(), maxHeight.value.toInt())
+        Row(Modifier.fillMaxSize()) {
+            Scaffold(
+                modifier = Modifier.weight(1f),
+                topBar = topBar,
+                snackbarHost = snackbarHost,
+                bottomBar = {
+                    Box(Modifier.imePadding()) {
+                        if (!side) {
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = keypadVisible,
+                                enter = slideInVertically { it } + fadeIn(),
+                                exit = slideOutVertically { it } + fadeOut(),
+                            ) { keypad() }
+                        }
+                        if (!keypadVisible) actions()
+                    }
+                },
+                content = content,
+            )
+            if (side && keypadVisible) {
+                Box(Modifier.fillMaxWidth(0.44f).safeDrawingPadding().verticalScroll(rememberScrollState())) {
+                    keypad()
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TypeSelector(
@@ -428,8 +469,13 @@ private fun AmountRow(
     active: Boolean,
     onClick: () -> Unit,
 ) {
+    val requester = remember { BringIntoViewRequester() }
+    LaunchedEffect(active, CalculatorEvaluator.hasOperation(expression)) {
+        if (active) requester.bringIntoView()
+    }
     Column(
         Modifier
+            .bringIntoViewRequester(requester)
             .fillMaxWidth()
             .clickable(role = Role.Button, onClickLabel = "금액 입력", onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 10.dp),

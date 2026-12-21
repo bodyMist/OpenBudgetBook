@@ -1,5 +1,6 @@
 package com.bodymist.openbudgetbook.feature.settings
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -10,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bodymist.openbudgetbook.data.db.CategoryEntity
@@ -18,7 +20,7 @@ import com.bodymist.openbudgetbook.data.db.TransactionType
 import com.bodymist.openbudgetbook.data.repository.BudgetProgress
 import com.bodymist.openbudgetbook.ui.common.CurrencyFormatter
 import com.bodymist.openbudgetbook.ui.common.DateFormatters
-import com.bodymist.openbudgetbook.ui.common.LocalAppContainer
+import com.bodymist.openbudgetbook.ui.common.LocalPeriodRepository
 import kotlinx.coroutines.launch
 
 private data class BudgetLine(val category: CategoryEntity?, val progress: BudgetProgress?, val spent: Long) {
@@ -27,9 +29,10 @@ private data class BudgetLine(val category: CategoryEntity?, val progress: Budge
 
 @Composable
 fun BudgetManagerScreen(onBack: () -> Unit) {
-    val repo = LocalAppContainer.current.budgetRepository
+    val repo = LocalPeriodRepository.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var month by rememberSaveable { mutableStateOf(DateFormatters.currentYearMonth()) }
+    var month by rememberSaveable(repo.monthStartDay) { mutableStateOf(repo.currentPeriod()) }
     var copying by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<BudgetLine?>(null) }
     val categories by remember(repo) { repo.observeCategories() }.collectAsStateWithLifecycle(emptyList())
@@ -74,7 +77,13 @@ fun BudgetManagerScreen(onBack: () -> Unit) {
         fun save(value: Long) {
             val target = month
             editing = null
-            scope.launch { repo.setBudget(target, line.category?.id, value) }
+            scope.launch {
+                try {
+                    repo.setBudget(target, line.category?.id, value)
+                } catch (e: IllegalArgumentException) {
+                    Toast.makeText(context, e.message, Toast.LENGTH_SHORT).show()
+                }
+            }
         }
         AlertDialog(
             onDismissRequest = { editing = null }, title = { Text(line.label) },

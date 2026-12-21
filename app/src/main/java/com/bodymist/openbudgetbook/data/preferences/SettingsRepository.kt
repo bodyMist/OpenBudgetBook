@@ -5,12 +5,12 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -54,7 +54,12 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     }
 
     val preferences: Flow<UserPreferences> = dataStore.data
-        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+        // A failed read says nothing about the lock. Never emit unlocked defaults on failure.
+        .retryWhen { cause, _ ->
+            if (cause !is IOException) return@retryWhen false
+            delay(1_000)
+            true
+        }
         .map(::toUserPreferences)
         .distinctUntilChanged()
 
@@ -67,10 +72,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setMonthStartDay(day: Int) =
         dataStore.edit { it[Keys.MONTH_START_DAY] = day.coerceIn(MIN_MONTH_START_DAY, MAX_MONTH_START_DAY) }
 
-    suspend fun setLockEnabled(enabled: Boolean) = dataStore.edit { it[Keys.LOCK_ENABLED] = enabled }
-
-    suspend fun setPinHash(hash: String?) = dataStore.edit {
-        if (hash == null) it.remove(Keys.PIN_HASH) else it[Keys.PIN_HASH] = hash
+    suspend fun enableLock(hash: String) = dataStore.edit {
+        require(hash.isNotBlank())
+        it[Keys.PIN_HASH] = hash
+        it[Keys.LOCK_ENABLED] = true
     }
 
     suspend fun setBiometricEnabled(enabled: Boolean) = dataStore.edit { it[Keys.BIOMETRIC_ENABLED] = enabled }

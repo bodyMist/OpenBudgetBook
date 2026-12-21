@@ -31,6 +31,9 @@ data class MonthlyTotal(
     val net: Long get() = income - expense
 }
 
+/** Minimal projection for bucketing trend data in the device time zone. */
+data class DatedAmount(val dateEpochMillis: Long, val type: TransactionType, val amount: Long)
+
 /** Income / expense totals for an arbitrary period. */
 data class PeriodTotal(
     val income: Long,

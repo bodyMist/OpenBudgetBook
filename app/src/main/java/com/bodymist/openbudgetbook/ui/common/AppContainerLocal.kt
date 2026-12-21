@@ -8,6 +8,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.bodymist.openbudgetbook.AppContainer
+import com.bodymist.openbudgetbook.data.repository.BudgetRepository
+
+/** Month-based screens share one accounting period, including drilldowns and budgets. */
+val LocalPeriodRepository = staticCompositionLocalOf<BudgetRepository> {
+    error("LocalPeriodRepository not provided")
+}
 
 /** Provided by MainActivity so any screen can reach repositories without a DI framework. */
 val LocalAppContainer = staticCompositionLocalOf<AppContainer> {

@@ -39,14 +39,16 @@ import com.bodymist.openbudgetbook.ui.theme.OpenBudgetBookTheme
 fun LedgerMonthlyTab(
     totals: List<MonthlyTotal>,
     activeYearMonth: String,
+    monthStartDay: Int,
     onOpenMonth: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val currentYearMonth = DateFormatters.currentYearMonth()
+    val currentYearMonth = DateFormatters.periodYearMonthOf(java.time.LocalDate.now(), monthStartDay)
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         items(totals, key = { it.yearMonth }) { total ->
             MonthRow(
                 total = total,
+                monthStartDay = monthStartDay,
                 isActive = total.yearMonth == activeYearMonth,
                 isCurrent = total.yearMonth == currentYearMonth,
                 onClick = { onOpenMonth(total.yearMonth) },
@@ -59,12 +61,14 @@ fun LedgerMonthlyTab(
 @Composable
 private fun MonthRow(
     total: MonthlyTotal,
+    monthStartDay: Int,
     isActive: Boolean,
     isCurrent: Boolean,
     onClick: () -> Unit,
 ) {
     val colors = OpenBudgetBookTheme.budgetColors
     val ym = DateFormatters.parseYearMonth(total.yearMonth)
+    val end = ym.atDay(monthStartDay).plusMonths(1).minusDays(1)
     val empty = total.income == 0L && total.expense == 0L
     Row(
         modifier = Modifier
@@ -82,7 +86,7 @@ private fun MonthRow(
                 color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                "${ym.monthValue}.1 ~ ${ym.monthValue}.${ym.lengthOfMonth()}",
+                "${ym.monthValue}.$monthStartDay ~ ${end.monthValue}.${end.dayOfMonth}",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

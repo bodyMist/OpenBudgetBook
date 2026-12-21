@@ -54,8 +54,11 @@ class LedgerViewModel(
     private val today: () -> LocalDate = { LocalDate.now(zone()) },
 ) : ViewModel() {
 
+    private val startDay = repository.monthStartDay
+    private fun periodOf(date: LocalDate) = DateFormatters.periodYearMonthOf(date, startDay)
+
     private val _selection = MutableStateFlow(
-        today().let { LedgerSelection(DateFormatters.yearMonthOf(it), it, subTab = null, year = it.year) },
+        today().let { LedgerSelection(periodOf(it), it, subTab = null, year = YearMonth.parse(periodOf(it)).year) },
     )
     val selection: StateFlow<LedgerSelection> = _selection.asStateFlow()
 
@@ -115,12 +118,12 @@ class LedgerViewModel(
     fun goToToday() {
         val now = today()
         _selection.update {
-            it.copy(yearMonth = DateFormatters.yearMonthOf(now), selectedDate = now, year = now.year)
+            it.copy(yearMonth = periodOf(now), selectedDate = now, year = YearMonth.parse(periodOf(now)).year)
         }
     }
 
     fun selectDate(date: LocalDate) {
-        _selection.update { it.copy(yearMonth = DateFormatters.yearMonthOf(date), selectedDate = date) }
+        _selection.update { it.copy(yearMonth = periodOf(date), selectedDate = date) }
     }
 
     /** 월별 row tap: open that month in 일일. */
@@ -153,9 +156,9 @@ class LedgerViewModel(
         }
     }
 
-    /** Today when it lies in [yearMonth], otherwise the 1st. */
+    /** Today when it lies in [yearMonth], otherwise the first day of the accounting period. */
     private fun defaultDateFor(yearMonth: String): LocalDate {
         val now = today()
-        return if (DateFormatters.yearMonthOf(now) == yearMonth) now else YearMonth.parse(yearMonth).atDay(1)
+        return if (periodOf(now) == yearMonth) now else YearMonth.parse(yearMonth).atDay(startDay)
     }
 }

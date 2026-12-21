@@ -12,6 +12,8 @@ import com.bodymist.openbudgetbook.data.db.CategoryEntity
 import com.bodymist.openbudgetbook.data.db.CategoryType
 import com.bodymist.openbudgetbook.data.db.TransactionEntity
 import com.bodymist.openbudgetbook.data.db.TransactionType
+import com.bodymist.openbudgetbook.data.repository.MAX_TRANSACTION_AMOUNT
+import com.bodymist.openbudgetbook.data.repository.remainingCapacity
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.encoding.Decoder
@@ -149,6 +151,8 @@ data class BudgetBackupSnapshot(
     internal fun validate() {
         require(schemaVersion == 1 && exportedAt >= 0)
         val groups = accountGroups.uniqueIds { it.id }
+        require(groups.isNotEmpty())
+        var capacity = Long.MAX_VALUE
         val accountIds = accounts.uniqueIds { it.id }
         categories.uniqueIds { it.id }
         transactions.uniqueIds { it.id }
@@ -156,13 +160,15 @@ data class BudgetBackupSnapshot(
         val types = categories.associate { it.id to it.type }
         require(accountGroups.all { it.name.isNotBlank() } && categories.all { it.name.isNotBlank() })
         accounts.forEach {
+            capacity = remainingCapacity(capacity, it.initialBalance)
             require(it.name.isNotBlank() && it.groupId in groups)
             require(it.linkedAccountId == null || (it.linkedAccountId in accountIds && it.linkedAccountId != it.id))
             require(listOfNotNull(it.billingDay, it.paymentDay).all { day -> day in 1..31 })
         }
         transactions.forEach {
             YearMonth.parse(it.yearMonth)
-            require(it.amount > 0 && it.accountId in accountIds && (it.installmentMonths ?: 1) >= 1)
+            require(it.amount in 1..MAX_TRANSACTION_AMOUNT && it.accountId in accountIds && (it.installmentMonths ?: 1) >= 1)
+            capacity = remainingCapacity(capacity, it.amount)
             if (it.type == TransactionType.TRANSFER) {
                 require(it.categoryId == null && it.toAccountId in accountIds && it.toAccountId != it.accountId)
             } else {
@@ -178,7 +184,7 @@ data class BudgetBackupSnapshot(
     }
 
     private fun <T> List<T>.uniqueIds(id: (T) -> Long): Set<Long> =
-        mapTo(mutableSetOf(), id).also { ids -> require(ids.size == size && ids.all { it > 0 }) }
+        mapTo(mutableSetOf(), id).also { ids -> require(ids.size == size && ids.all { it in 1 until Long.MAX_VALUE }) }
 }
 
 sealed interface BackupImportResult {

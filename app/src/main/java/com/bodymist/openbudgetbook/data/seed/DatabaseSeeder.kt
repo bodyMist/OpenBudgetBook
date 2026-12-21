@@ -10,8 +10,8 @@ import com.bodymist.openbudgetbook.data.db.CategoryType
 
 /**
  * Seeds default account groups, accounts and categories on first launch.
- * Each table is seeded only while it is empty, so calling [seedIfNeeded] repeatedly is safe
- * and never overwrites data the user changed.
+ * Groups survive removal of the last account or category. Their presence distinguishes
+ * an intentionally empty book from a fresh database.
  */
 class DatabaseSeeder(private val database: BudgetDatabase) {
 
@@ -19,6 +19,7 @@ class DatabaseSeeder(private val database: BudgetDatabase) {
 
     suspend fun seedIfNeeded() {
         database.withTransaction {
+            if (database.accountGroupDao().count() > 0) return@withTransaction
             seedAccountsIfEmpty()
             seedCategoriesIfEmpty()
         }
@@ -27,7 +28,7 @@ class DatabaseSeeder(private val database: BudgetDatabase) {
     private suspend fun seedAccountsIfEmpty() {
         val groupDao = database.accountGroupDao()
         val accountDao = database.accountDao()
-        if (groupDao.count() > 0 || accountDao.count() > 0) return
+        if (accountDao.count() > 0) return
 
         val groupIds = DEFAULT_GROUPS.mapIndexed { index, (name, type) ->
             type to groupDao.insert(AccountGroupEntity(name = name, type = type, sortOrder = index))

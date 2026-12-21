@@ -51,6 +51,7 @@ import com.bodymist.openbudgetbook.data.db.TransactionType
 import com.bodymist.openbudgetbook.ui.common.CategoryIconMapper
 import com.bodymist.openbudgetbook.ui.common.CurrencyFormatter
 import com.bodymist.openbudgetbook.ui.common.DateFormatters
+import com.bodymist.openbudgetbook.ui.common.LocalPeriodRepository
 import com.bodymist.openbudgetbook.ui.common.appViewModel
 import com.bodymist.openbudgetbook.ui.theme.OpenBudgetBookTheme
 
@@ -64,7 +65,8 @@ fun StatsScreen(
     onOpenCategory: (Long?, String, String, TransactionType) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val viewModel = appViewModel { StatsViewModel(it.budgetRepository) }
+    val reports = LocalPeriodRepository.current
+    val viewModel = appViewModel(key = "stats-${reports.monthStartDay}") { StatsViewModel(reports) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
@@ -84,7 +86,7 @@ fun StatsScreen(
         },
     ) { padding ->
         // Selection is per month/type; reset when either changes.
-        var selectedSlice by remember(state.yearMonth, state.type) { mutableStateOf<Int?>(null) }
+        var selectedSlice by remember(state.yearMonth, state.type, state.categoryRows) { mutableStateOf<Int?>(null) }
         var selectedTrendMonth by remember(state.yearMonth, state.trendRange) { mutableStateOf<String?>(null) }
 
         LazyColumn(

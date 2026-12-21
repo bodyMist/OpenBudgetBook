@@ -46,6 +46,7 @@ import com.bodymist.openbudgetbook.data.db.TransactionType
 import com.bodymist.openbudgetbook.data.repository.BudgetRepository
 import com.bodymist.openbudgetbook.ui.common.CurrencyFormatter
 import com.bodymist.openbudgetbook.ui.common.DateFormatters
+import com.bodymist.openbudgetbook.ui.common.LocalPeriodRepository
 import com.bodymist.openbudgetbook.ui.common.appViewModel
 import com.bodymist.openbudgetbook.ui.theme.OpenBudgetBookTheme
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -73,9 +74,9 @@ class AccountDetailViewModel(
     repository: BudgetRepository,
     private val accountId: Long,
 ) : ViewModel() {
-    private val period = MutableStateFlow<String?>(DateFormatters.currentYearMonth())
+    private val period = MutableStateFlow<String?>(repository.currentPeriod())
     /** Month shown when switching back from 전체. */
-    private var lastMonth: String = DateFormatters.currentYearMonth()
+    private var lastMonth: String = repository.currentPeriod()
 
     val uiState: StateFlow<AccountDetailUiState> = combine(
         repository.observeAccountBalances(),
@@ -86,7 +87,7 @@ class AccountDetailViewModel(
         val balance = item?.balance ?: 0L
         val ledger = AccountMath.ledgerLines(details.map { it.transaction }, accountId, balance)
         val all = details.zip(ledger) { d, l -> AccountDetailLine(d, l.signedAmount, l.balanceAfter) }
-        val range = ym?.let { DateFormatters.monthRange(it) }
+        val range = ym?.let(repository::periodRange)
         val shown = if (range == null) all else all.filter { it.detail.transaction.dateEpochMillis in range }
         AccountDetailUiState(
             account = item?.account,
@@ -124,7 +125,10 @@ fun AccountDetailScreen(
     onEditTransaction: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val viewModel = appViewModel(key = "accountDetail_$accountId") { AccountDetailViewModel(it.budgetRepository, accountId) }
+    val reports = LocalPeriodRepository.current
+    val viewModel = appViewModel(key = "accountDetail_${accountId}_${reports.monthStartDay}") {
+        AccountDetailViewModel(reports, accountId)
+    }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val colors = OpenBudgetBookTheme.budgetColors

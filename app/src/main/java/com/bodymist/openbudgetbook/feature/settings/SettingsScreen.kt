@@ -111,10 +111,7 @@ fun SettingsScreen(onInbox: () -> Unit, onCategories: () -> Unit, onBudgets: () 
         Dialog.SET_PIN, Dialog.DISABLE_LOCK -> PinDialog(
             current.pinHash.takeIf { current.lockEnabled }, dialog == Dialog.DISABLE_LOCK, dismiss,
         ) { hash ->
-            if (hash == null) settings.clearLock() else {
-                settings.setPinHash(hash)
-                settings.setLockEnabled(true)
-            }
+            if (hash == null) settings.clearLock() else settings.enableLock(hash)
         }
         null -> Unit
     }

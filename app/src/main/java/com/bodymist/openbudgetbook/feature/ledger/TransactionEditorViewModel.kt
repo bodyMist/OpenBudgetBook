@@ -129,7 +129,7 @@ class TransactionEditorViewModel(
                 }
             } else {
                 // Preselect the first active account for quick entry.
-                val first = options.first { it.accounts.isNotEmpty() }.accounts.firstOrNull { !it.isArchived }
+                val first = repository.observeActiveAccounts().first().firstOrNull()
                 _state.update { if (it.accountId == null) it.copy(accountId = first?.id) else it }
             }
         }
@@ -224,10 +224,15 @@ class TransactionEditorViewModel(
 
     fun delete() {
         val id = transactionId ?: return
+        if (_state.value.isSaving) return
+        _state.update { it.copy(isSaving = true) }
         viewModelScope.launch {
             runCatching { repository.deleteTransaction(id) }
                 .onSuccess { _events.send(EditorEvent.Deleted) }
-                .onFailure { _events.send(EditorEvent.Message("삭제하지 못했어요")) }
+                .onFailure {
+                    _state.update { it.copy(isSaving = false) }
+                    _events.send(EditorEvent.Message("삭제하지 못했어요"))
+                }
         }
     }
 

@@ -18,6 +18,7 @@ import com.bodymist.openbudgetbook.data.db.CategoryType
 import com.bodymist.openbudgetbook.data.db.NotificationStatus
 import com.bodymist.openbudgetbook.data.db.PendingNotificationEntity
 import com.bodymist.openbudgetbook.data.db.TransactionType
+import com.bodymist.openbudgetbook.data.repository.MAX_TRANSACTION_AMOUNT
 import com.bodymist.openbudgetbook.notification.KoreanPaymentNotificationParser
 import com.bodymist.openbudgetbook.notification.NotificationAccessHelper
 import com.bodymist.openbudgetbook.ui.common.CurrencyFormatter
@@ -125,6 +126,7 @@ private fun ReviewSheet(item: PendingNotificationEntity, dismiss: () -> Unit) {
     var pickAccount by remember { mutableStateOf(false) }
     var pickCategory by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
+    var failure by remember { mutableStateOf<String?>(null) }
     val account = accounts.firstOrNull { it.id == accountId }
     val category = categories.firstOrNull { it.id == categoryId }
     val months = remember(item) {
@@ -141,25 +143,34 @@ private fun ReviewSheet(item: PendingNotificationEntity, dismiss: () -> Unit) {
             SettingRow("자산", account?.name ?: if (accounts.isEmpty()) "자산 탭에서 계좌를 추가해 주세요." else "선택해 주세요.",
                 enabled = accounts.isNotEmpty()) { pickAccount = true }
             SettingRow("카테고리", category?.name ?: "미분류") { pickCategory = true }
+            if ((amount.toLongOrNull() ?: 0) > MAX_TRANSACTION_AMOUNT) {
+                Text("금액은 15자리까지 입력할 수 있습니다.", color = MaterialTheme.colorScheme.error)
+            }
+            failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(
-                enabled = !saving && account != null && (amount.toLongOrNull() ?: 0) > 0,
+                enabled = !saving && account != null && (amount.toLongOrNull() ?: 0) in 1..MAX_TRANSACTION_AMOUNT,
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {
                     val value = amount.toLong()
                     val content = title.trim()
                     saving = true
                     scope.launch {
-                        container.database.withTransaction {
-                            val latest = repo.getPendingNotification(item.id) ?: return@withTransaction
-                            if (latest.status != NotificationStatus.PENDING || latest.receivedAt != item.receivedAt) return@withTransaction
-                            if (account == null || repo.getAccount(account.id)?.isArchived != false) return@withTransaction
-                            // A null approval argument means "use the original match" in the repository.
-                            val selected = category?.id?.takeIf { repo.getCategory(it)?.isArchived == false }
-                            repo.updatePendingNotification(latest.copy(matchedCategoryId = selected))
-                            repo.approvePendingNotification(item.id, accountId = account.id, amount = value,
-                                title = content, installmentMonths = months)
+                        try {
+                            container.database.withTransaction {
+                                val latest = repo.getPendingNotification(item.id) ?: return@withTransaction
+                                if (latest.status != NotificationStatus.PENDING || latest.receivedAt != item.receivedAt) return@withTransaction
+                                if (account == null || repo.getAccount(account.id)?.isArchived != false) return@withTransaction
+                                // A null approval argument means "use the original match" in the repository.
+                                val selected = category?.id?.takeIf { repo.getCategory(it)?.isArchived == false }
+                                repo.updatePendingNotification(latest.copy(matchedCategoryId = selected))
+                                repo.approvePendingNotification(item.id, accountId = account.id, amount = value,
+                                    title = content, installmentMonths = months)
+                            }
+                            dismiss()
+                        } catch (e: IllegalArgumentException) {
+                            saving = false
+                            failure = e.message
                         }
-                        dismiss()
                     }
                 },
             ) { Text("등록") }
