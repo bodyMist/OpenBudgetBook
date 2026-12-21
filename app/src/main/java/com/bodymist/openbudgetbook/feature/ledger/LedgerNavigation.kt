@@ -4,6 +4,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import androidx.navigation.navigation
+import androidx.navigation.toRoute
 import kotlinx.serialization.Serializable
 
 /** Nested graph of the tab. Add sub-destinations inside [ledgerGraph] without touching AppNavHost. */
@@ -14,10 +15,44 @@ data object LedgerGraphRoute
 @Serializable
 data object LedgerRoute
 
+/**
+ * 내역 추가 / 수정. [transactionId] null creates a new entry dated [initialDateMillis]
+ * (now when null).
+ */
+@Serializable
+data class TransactionEditorRoute(
+    val transactionId: Long? = null,
+    val initialDateMillis: Long? = null,
+)
+
+/** 내역 검색. */
+@Serializable
+data object LedgerSearchRoute
+
 fun NavGraphBuilder.ledgerGraph(navController: NavHostController) {
     navigation<LedgerGraphRoute>(startDestination = LedgerRoute) {
         composable<LedgerRoute> {
-            LedgerScreen()
+            LedgerScreen(
+                onAddTransaction = { dateMillis ->
+                    navController.navigate(TransactionEditorRoute(initialDateMillis = dateMillis))
+                },
+                onEditTransaction = { id -> navController.navigate(TransactionEditorRoute(transactionId = id)) },
+                onOpenSearch = { navController.navigate(LedgerSearchRoute) { launchSingleTop = true } },
+            )
+        }
+        composable<TransactionEditorRoute> { entry ->
+            val route = entry.toRoute<TransactionEditorRoute>()
+            TransactionEditorScreen(
+                transactionId = route.transactionId,
+                initialDateMillis = route.initialDateMillis,
+                onClose = { navController.popBackStack() },
+            )
+        }
+        composable<LedgerSearchRoute> {
+            LedgerSearchScreen(
+                onBack = { navController.popBackStack() },
+                onEditTransaction = { id -> navController.navigate(TransactionEditorRoute(transactionId = id)) },
+            )
         }
     }
 }

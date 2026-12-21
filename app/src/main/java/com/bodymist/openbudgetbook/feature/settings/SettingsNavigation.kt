@@ -6,18 +6,23 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navigation
 import kotlinx.serialization.Serializable
 
-/** Nested graph of the tab. Add sub-destinations inside [settingsGraph] without touching AppNavHost. */
-@Serializable
-data object SettingsGraphRoute
-
-/** Tab home destination; the bottom bar is visible only on tab home destinations. */
-@Serializable
-data object SettingsRoute
+@Serializable data object SettingsGraphRoute
+@Serializable data object SettingsRoute
+@Serializable data object CategoryManagerRoute
+@Serializable data object BudgetManagerRoute
+@Serializable data object NotificationInboxRoute
 
 fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
     navigation<SettingsGraphRoute>(startDestination = SettingsRoute) {
         composable<SettingsRoute> {
-            SettingsScreen()
+            SettingsScreen(
+                onInbox = { navController.navigate(NotificationInboxRoute) },
+                onCategories = { navController.navigate(CategoryManagerRoute) },
+                onBudgets = { navController.navigate(BudgetManagerRoute) },
+            )
         }
+        composable<CategoryManagerRoute> { CategoryManagerScreen { navController.navigateUp() } }
+        composable<BudgetManagerRoute> { BudgetManagerScreen { navController.navigateUp() } }
+        composable<NotificationInboxRoute> { NotificationInboxScreen { navController.navigateUp() } }
     }
 }
