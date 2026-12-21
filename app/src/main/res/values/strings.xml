@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">오픈가계부</string>
+    <string name="notification_listener_label">오픈가계부 결제 알림 자동 기록</string>
+    <string name="tab_ledger">가계부</string>
+    <string name="tab_stats">통계</string>
+    <string name="tab_assets">자산</string>
+    <string name="tab_more">더보기</string>
+</resources>
