@@ -19,6 +19,7 @@ import com.bodymist.openbudgetbook.feature.settings.security.AUTHENTICATORS
 import com.bodymist.openbudgetbook.feature.settings.security.PinField
 import com.bodymist.openbudgetbook.feature.settings.security.PinHasher
 import com.bodymist.openbudgetbook.ui.common.LocalAppContainer
+import com.bodymist.openbudgetbook.ui.theme.displayName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -28,7 +29,7 @@ private val tabs = mapOf(
     LedgerSubTab.DAILY to "일일", LedgerSubTab.CALENDAR to "달력",
     LedgerSubTab.MONTHLY to "월별", LedgerSubTab.SUMMARY to "합계",
 )
-private enum class Dialog { THEME, TAB, DAY, SET_PIN, DISABLE_LOCK }
+private enum class Dialog { THEME, COLOR_THEME, TAB, DAY, SET_PIN, DISABLE_LOCK }
 
 @Composable
 fun SettingsScreen(onInbox: () -> Unit, onCategories: () -> Unit, onBudgets: () -> Unit) {
@@ -66,7 +67,11 @@ fun SettingsScreen(onInbox: () -> Unit, onCategories: () -> Unit, onBudgets: () 
         }
         item {
             SettingsGroup("화면 및 일반 설정") {
-                SettingRow("테마", themes[current.themeMode], Icons.Rounded.Palette) { dialog = Dialog.THEME }
+                SettingRow(
+                    "색상 테마", current.colorTheme.displayName, Icons.Rounded.Palette,
+                    trailing = { ThemeSwatches(current.colorTheme) },
+                ) { dialog = Dialog.COLOR_THEME }
+                SettingRow("화면 모드", themes[current.themeMode], Icons.Rounded.DarkMode) { dialog = Dialog.THEME }
                 SettingRow("가계부 첫 화면", tabs[current.defaultLedgerTab], Icons.Rounded.CalendarMonth) { dialog = Dialog.TAB }
                 SettingRow("월 시작일", "매월 ${current.monthStartDay}일", Icons.Rounded.Today) { dialog = Dialog.DAY }
             }
@@ -96,7 +101,10 @@ fun SettingsScreen(onInbox: () -> Unit, onCategories: () -> Unit, onBudgets: () 
         }
     }
     when (dialog) {
-        Dialog.THEME -> ChoiceDialog("테마", ThemeMode.entries, current.themeMode, themes::getValue, dismiss) {
+        Dialog.COLOR_THEME -> ColorThemeDialog(current.colorTheme, dismiss) {
+            scope.launch { settings.setColorTheme(it) }
+        }
+        Dialog.THEME -> ChoiceDialog("화면 모드", ThemeMode.entries, current.themeMode, themes::getValue, dismiss) {
             scope.launch { settings.setThemeMode(it) }
             dismiss()
         }

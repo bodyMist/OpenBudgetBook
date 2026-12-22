@@ -9,9 +9,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.bodymist.openbudgetbook.data.db.TransactionType
+import com.bodymist.openbudgetbook.data.preferences.AppColorTheme
 import com.bodymist.openbudgetbook.data.preferences.ThemeMode
 
 /** Semantic money colors that Material 3 roles do not cover. */
@@ -32,7 +34,7 @@ data class BudgetColors(
         TransactionType.TRANSFER -> transfer
     }
 
-    /** Color for a signed balance: positive = income blue, negative = expense red. */
+    /** Color for a signed balance: positive = income, negative = expense. */
     fun forSignedAmount(amount: Long, zero: Color): Color = when {
         amount > 0 -> income
         amount < 0 -> expense
@@ -40,85 +42,60 @@ data class BudgetColors(
     }
 }
 
-private val LightBudgetColors = BudgetColors(
-    income = RoyalBlue,
-    expense = CoralRed,
-    transfer = Slate500,
-    incomeContainer = Color(0xFFDBEAFE),
-    expenseContainer = Color(0xFFFDE2E0),
-    transferContainer = Color(0xFFE2E8F0),
-    asset = RoyalBlue,
-    liability = CoralRed,
+internal fun PaletteTokens.toBudgetColors() = BudgetColors(
+    income = income,
+    expense = expense,
+    transfer = transfer,
+    incomeContainer = incomeContainer,
+    expenseContainer = expenseContainer,
+    transferContainer = transferContainer,
+    asset = income,
+    liability = expense,
 )
 
-private val DarkBudgetColors = BudgetColors(
-    income = RoyalBlueLight,
-    expense = CoralRedLight,
-    transfer = Slate400,
-    incomeContainer = Color(0xFF172554),
-    expenseContainer = Color(0xFF3B1210),
-    transferContainer = Color(0xFF1E293B),
-    asset = RoyalBlueLight,
-    liability = CoralRedLight,
-)
+internal fun PaletteTokens.toColorScheme(dark: Boolean): ColorScheme {
+    val base = if (dark) {
+        darkColorScheme(error = Color(0xFFF87171), onError = Color(0xFF450A0A))
+    } else {
+        lightColorScheme(error = Color(0xFFB91C1C), onError = Color.White)
+    }
+    return base.copy(
+        primary = primary,
+        onPrimary = onPrimary,
+        primaryContainer = primaryContainer,
+        onPrimaryContainer = onPrimaryContainer,
+        inversePrimary = primaryContainer,
+        secondary = secondary,
+        onSecondary = background,
+        secondaryContainer = incomeContainer,
+        onSecondaryContainer = onSurface,
+        tertiary = transfer,
+        onTertiary = background,
+        tertiaryContainer = transferContainer,
+        onTertiaryContainer = onSurface,
+        background = background,
+        onBackground = onSurface,
+        surface = background,
+        onSurface = onSurface,
+        surfaceVariant = surfaceContainerHigh,
+        onSurfaceVariant = onSurfaceVariant,
+        surfaceTint = primary,
+        surfaceContainerLowest = background,
+        surfaceContainerLow = surfaceLow,
+        surfaceContainer = surfaceContainer,
+        surfaceContainerHigh = surfaceContainerHigh,
+        surfaceContainerHighest = surfaceContainerHighest,
+        surfaceBright = if (dark) surfaceContainerHighest else background,
+        surfaceDim = if (dark) background else surfaceContainerHighest,
+        inverseSurface = onSurface,
+        inverseOnSurface = background,
+        outline = outline,
+        outlineVariant = outlineVariant,
+        scrim = Color.Black,
+    )
+}
 
-private val LightColors: ColorScheme = lightColorScheme(
-    primary = CoralRed,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFFDE2E0),
-    onPrimaryContainer = Color(0xFF5C1210),
-    secondary = RoyalBlue,
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFDBEAFE),
-    onSecondaryContainer = Color(0xFF0B2A6B),
-    tertiary = Slate500,
-    onTertiary = Color.White,
-    background = LightBackground,
-    onBackground = LightOnSurface,
-    surface = LightSurface,
-    onSurface = LightOnSurface,
-    surfaceVariant = LightSurfaceContainerHigh,
-    onSurfaceVariant = LightOnSurfaceVariant,
-    surfaceContainerLowest = LightSurfaceContainerLowest,
-    surfaceContainerLow = LightSurfaceContainerLow,
-    surfaceContainer = LightSurfaceContainer,
-    surfaceContainerHigh = LightSurfaceContainerHigh,
-    surfaceContainerHighest = LightSurfaceContainerHighest,
-    outline = LightOutline,
-    outlineVariant = LightOutlineVariant,
-    error = Color(0xFFB91C1C),
-    onError = Color.White,
-)
-
-private val DarkColors: ColorScheme = darkColorScheme(
-    primary = CoralRedLight,
-    onPrimary = Color(0xFF3B0907),
-    primaryContainer = CoralRedDark,
-    onPrimaryContainer = Color.White,
-    secondary = RoyalBlueLight,
-    onSecondary = Color(0xFF0B2A6B),
-    secondaryContainer = Color(0xFF1E3A8A),
-    onSecondaryContainer = Color(0xFFDBEAFE),
-    tertiary = Slate400,
-    onTertiary = Color(0xFF0F172A),
-    background = DarkBackground,
-    onBackground = DarkOnSurface,
-    surface = DarkSurface,
-    onSurface = DarkOnSurface,
-    surfaceVariant = DarkSurfaceContainerHigh,
-    onSurfaceVariant = DarkOnSurfaceVariant,
-    surfaceContainerLowest = DarkSurfaceContainerLowest,
-    surfaceContainerLow = DarkSurfaceContainerLow,
-    surfaceContainer = DarkSurfaceContainer,
-    surfaceContainerHigh = DarkSurfaceContainerHigh,
-    surfaceContainerHighest = DarkSurfaceContainerHighest,
-    outline = DarkOutline,
-    outlineVariant = DarkOutlineVariant,
-    error = Color(0xFFF87171),
-    onError = Color(0xFF450A0A),
-)
-
-val LocalBudgetColors = staticCompositionLocalOf { LightBudgetColors }
+val LocalBudgetColors = staticCompositionLocalOf { AppColorTheme.MODERN_INDIGO.tokens(dark = false).toBudgetColors() }
 
 @Composable
 fun ThemeMode.isDark(): Boolean = when (this) {
@@ -128,16 +105,20 @@ fun ThemeMode.isDark(): Boolean = when (this) {
 }
 
 /**
- * Fixed ledger colors keep expenses red and income blue across themes.
+ * Applies the selected [colorTheme] palette in light or AMOLED dark form, including the ledger money colors.
  */
 @Composable
 fun OpenBudgetBookTheme(
+    colorTheme: AppColorTheme = AppColorTheme.MODERN_INDIGO,
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    CompositionLocalProvider(LocalBudgetColors provides if (darkTheme) DarkBudgetColors else LightBudgetColors) {
+    val tokens = colorTheme.tokens(darkTheme)
+    val colorScheme = remember(tokens, darkTheme) { tokens.toColorScheme(darkTheme) }
+    val budgetColors = remember(tokens) { tokens.toBudgetColors() }
+    CompositionLocalProvider(LocalBudgetColors provides budgetColors) {
         MaterialTheme(
-            colorScheme = if (darkTheme) DarkColors else LightColors,
+            colorScheme = colorScheme,
             typography = AppTypography,
             shapes = AppShapes,
             content = content,

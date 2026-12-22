@@ -12,6 +12,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bodymist.openbudgetbook.data.preferences.AppColorTheme
 import com.bodymist.openbudgetbook.data.preferences.ThemeMode
 import com.bodymist.openbudgetbook.data.repository.BudgetRepository
 import com.bodymist.openbudgetbook.feature.settings.security.AppLockGate
@@ -50,7 +51,10 @@ class MainActivity : FragmentActivity() {
             }
 
             CompositionLocalProvider(LocalAppContainer provides container) {
-                OpenBudgetBookTheme(darkTheme = darkTheme) {
+                OpenBudgetBookTheme(
+                    colorTheme = preferences?.colorTheme ?: AppColorTheme.MODERN_INDIGO,
+                    darkTheme = darkTheme,
+                ) {
                     // PIN / biometric lock guards app entry; content keeps its saved state while locked.
                     AppLockGate(preferences) {
                         if (initialized) {

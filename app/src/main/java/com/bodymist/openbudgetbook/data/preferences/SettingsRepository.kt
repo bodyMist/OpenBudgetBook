@@ -18,11 +18,15 @@ import java.io.IOException
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+/** Selectable color palettes. Persisted by name; unknown names fall back to [MODERN_INDIGO]. */
+enum class AppColorTheme { MODERN_INDIGO, FOREST_EMERALD, WARM_CHARCOAL, OCEAN_TEAL, PLUM_VIOLET }
+
 /** Sub tabs of the 가계부 screen: 일일 / 달력 / 월별 / 요약. */
 enum class LedgerSubTab { DAILY, CALENDAR, MONTHLY, SUMMARY }
 
 data class UserPreferences(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val colorTheme: AppColorTheme = AppColorTheme.MODERN_INDIGO,
     val defaultLedgerTab: LedgerSubTab = LedgerSubTab.DAILY,
     /** First day of the accounting month (1..28). */
     val monthStartDay: Int = 1,
@@ -44,6 +48,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val COLOR_THEME = stringPreferencesKey("color_theme")
         val DEFAULT_LEDGER_TAB = stringPreferencesKey("default_ledger_tab")
         val MONTH_START_DAY = intPreferencesKey("month_start_day")
         val LOCK_ENABLED = booleanPreferencesKey("lock_enabled")
@@ -66,6 +71,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun current(): UserPreferences = preferences.first()
 
     suspend fun setThemeMode(mode: ThemeMode) = dataStore.edit { it[Keys.THEME_MODE] = mode.name }
+
+    suspend fun setColorTheme(theme: AppColorTheme) = dataStore.edit { it[Keys.COLOR_THEME] = theme.name }
 
     suspend fun setDefaultLedgerTab(tab: LedgerSubTab) = dataStore.edit { it[Keys.DEFAULT_LEDGER_TAB] = tab.name }
 
@@ -95,6 +102,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     private fun toUserPreferences(p: Preferences) = UserPreferences(
         themeMode = enumOrDefault(p[Keys.THEME_MODE], ThemeMode.SYSTEM),
+        colorTheme = enumOrDefault(p[Keys.COLOR_THEME], AppColorTheme.MODERN_INDIGO),
         defaultLedgerTab = enumOrDefault(p[Keys.DEFAULT_LEDGER_TAB], LedgerSubTab.DAILY),
         monthStartDay = (p[Keys.MONTH_START_DAY] ?: 1).coerceIn(MIN_MONTH_START_DAY, MAX_MONTH_START_DAY),
         lockEnabled = p[Keys.LOCK_ENABLED] ?: false,
