@@ -3,6 +3,7 @@
 **광고 없이, 서버 없이, 내 기기 안에서만 동작하는 오픈소스 안드로이드 가계부**
 
 [![GitHub Release](https://img.shields.io/github/v/release/bodyMist/OpenBudgetBook?logo=github)](https://github.com/bodyMist/OpenBudgetBook/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-BOM%202026.09.00-4285F4?logo=jetpackcompose&logoColor=white)
 ![Material 3](https://img.shields.io/badge/Material%203-1.4.0-6750A4?logo=materialdesign&logoColor=white)
@@ -145,7 +146,18 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ### 릴리즈 배포 (GitHub Actions)
 
-`main` 브랜치에서 버전 태그를 만들어 푸시하면 `.github/workflows/release.yml` 워크플로우가 실행됩니다. 이 워크플로우는 단위 테스트를 수행하고 APK를 빌드한 뒤, `SHA256SUMS.txt`와 함께 GitHub Releases에 첨부합니다.
+`main` 브랜치에서 버전 태그를 만들어 푸시하면 `.github/workflows/release.yml` 워크플로우가 실행됩니다. 이 워크플로우는 단위 테스트를 수행하고 R8로 최적화한 릴리즈 APK를 빌드하여 서명한 뒤, `OpenBudgetBook-<태그>.apk`와 `SHA256SUMS.txt`를 GitHub Releases에 첨부합니다.
+
+서명된 릴리즈 APK를 배포하려면 저장소의 **Settings > Secrets and variables > Actions**에 다음 4개의 Secret을 먼저 등록해야 합니다. 하나라도 비어 있으면 태그 빌드는 오류 메시지와 함께 중단됩니다.
+
+| Secret | 설명 |
+| --- | --- |
+| `KEYSTORE_BASE64` | 릴리즈 키스토어(`.jks`) 파일을 Base64로 인코딩한 값 (macOS: `base64 -i openbudgetbook-release.jks`) |
+| `KEYSTORE_PASSWORD` | 키스토어 비밀번호 |
+| `KEY_ALIAS` | 서명 키의 별칭 (예: `openbudgetbook`) |
+| `KEY_PASSWORD` | 서명 키의 비밀번호 |
+
+로컬에서 서명된 릴리즈 APK를 빌드할 때는 프로젝트 루트에 `keystore.properties`(`storeFile`, `storePassword`, `keyAlias`, `keyPassword`)를 만들거나 `RELEASE_STORE_FILE`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD` 환경 변수를 지정한 뒤 `./gradlew assembleRelease`를 실행합니다. 키스토어와 `keystore.properties`는 `.gitignore`에 등록되어 있으므로 절대 커밋하지 마세요.
 
 ```sh
 git tag v0.1.0
@@ -227,4 +239,4 @@ JUnit 4와 Robolectric 기반의 단위 테스트 14개 파일에 총 135개 테
 - 버그 제보와 기능 제안, 풀 리퀘스트는 [GitHub Issues](https://github.com/bodyMist/OpenBudgetBook/issues)에서 환영합니다.
 - 광고, 분석 도구, 네트워크 추적을 사용하지 않습니다. 앱은 인터넷 권한 없이 동작합니다.
 - 편한가계부와 Realbyte는 각 소유자의 상표이며, 이 프로젝트와 공식적인 관련이 없습니다.
-- 현재 별도의 라이선스 파일은 포함되어 있지 않습니다. 재사용이나 재배포를 계획한다면 이슈로 문의해 주세요.
+- 이 프로젝트는 [MIT License](LICENSE)로 배포됩니다. 라이선스 전문은 [LICENSE](LICENSE) 파일에서 확인할 수 있습니다.
