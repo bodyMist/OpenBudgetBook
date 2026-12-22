@@ -1,7 +1,8 @@
 # 오픈가계부 (OpenBudgetBook)
 
-**광고 없이, 서버 없이, 내 기기 안에서만 동작하는 개인용 안드로이드 가계부**
+**광고 없이, 서버 없이, 내 기기 안에서만 동작하는 오픈소스 안드로이드 가계부**
 
+[![GitHub Release](https://img.shields.io/github/v/release/bodyMist/OpenBudgetBook?logo=github)](https://github.com/bodyMist/OpenBudgetBook/releases)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-BOM%202026.09.00-4285F4?logo=jetpackcompose&logoColor=white)
 ![Material 3](https://img.shields.io/badge/Material%203-1.4.0-6750A4?logo=materialdesign&logoColor=white)
@@ -12,9 +13,9 @@
 
 ## 프로젝트 소개
 
-오픈가계부는 Realbyte의 **편한가계부(Money Manager)** 에서 영감을 받아 만든 개인용 가계부 앱입니다. 광고와 계정 가입, 네트워크 통신이 없으며, 모든 데이터는 기기 내부 저장소(Room 데이터베이스와 DataStore)에만 보관됩니다.
+오픈가계부는 Realbyte의 **편한가계부(Money Manager)** 에서 영감을 받아 만든 오픈소스 가계부 앱입니다. 광고와 계정 가입, 네트워크 통신이 없으며, 모든 데이터는 기기 내부 저장소(Room 데이터베이스와 DataStore)에만 보관됩니다.
 
-Galaxy S25+ (Android 15 이상, One UI 7 이상) 환경에 맞춰 다듬었습니다. Edge-to-Edge 화면, 예측형 뒤로 가기, AMOLED에 어울리는 다크 테마를 지원합니다. 기존 편한가계부 사용자는 내보낸 엑셀·CSV 파일을 그대로 가져와 이전할 수 있습니다.
+최신 안드로이드 환경에 맞춰 Edge-to-Edge 화면, 예측형 뒤로 가기, AMOLED에 어울리는 다크 테마를 지원합니다. 기존 편한가계부 사용자는 내보낸 엑셀·CSV 파일을 그대로 가져와 이전할 수 있습니다.
 
 ## 주요 기능
 
@@ -56,7 +57,106 @@ Galaxy S25+ (Android 15 이상, One UI 7 이상) 환경에 맞춰 다듬었습�
 - 시스템, 라이트, 다크 테마를 선택할 수 있습니다.
 - 월별 예산과 수입·지출 분류를 직접 관리합니다.
 
-## 기술 스택 및 환경
+## 설치 방법
+
+일반 사용자는 빌드 환경 없이 배포된 APK를 내려받아 바로 설치할 수 있습니다.
+
+1. **다운로드**: [GitHub Releases](https://github.com/bodyMist/OpenBudgetBook/releases) 페이지에서 최신 버전의 `OpenBudgetBook-vX.Y.Z.apk` 파일을 내려받습니다.
+2. **설치 허용**: 파일을 열면 나타나는 안내에 따라 해당 브라우저 또는 파일 관리자 앱에 **출처를 알 수 없는 앱 설치**를 허용합니다.
+3. **설치 및 실행**: 설치를 마치면 앱을 실행합니다. 처음 실행할 때 별도의 가입 절차는 없습니다.
+
+> **무결성 확인(선택)**: 릴리즈에는 `SHA256SUMS.txt`가 함께 첨부됩니다. 내려받은 APK의 해시를 계산해 이 파일의 값과 비교하면(`sha256sum OpenBudgetBook-vX.Y.Z.apk`, macOS는 `shasum -a 256`) 파일이 변조되지 않았는지 확인할 수 있습니다.
+
+## 사용 가이드
+
+### 결제 알림 자동 입력 켜기
+1. 앱의 **설정** 탭에서 알림 자동 입력 항목을 선택합니다.
+2. 안내에 따라 시스템의 **알림 접근 권한** 화면으로 이동해 오픈가계부를 허용합니다.
+3. 결제 알림이 오면 등록 대기함에 쌓이며, 설정에서 자동 등록을 켜면 확인 없이 바로 저장됩니다.
+
+### 편한가계부 데이터 옮기기
+1. 기존 편한가계부 앱에서 데이터를 엑셀(`.xlsx`) 또는 CSV로 내보냅니다.
+2. 파일을 기기로 옮긴 뒤, 오픈가계부 **설정**의 가져오기 메뉴에서 파일을 선택합니다.
+3. 미리보기에서 건수와 내용을 확인하고 가져오기를 실행합니다. 같은 파일을 다시 가져와도 중복 거래는 건너뜁니다.
+
+## 지원 버전 및 호환 기기
+
+### 지원 Android 버전 범위
+
+- **최소 지원**: Android 8.0 Oreo (API 26)
+- **타깃 / 최신 대응**: Android 16 (API 36), `compileSdk 37`로 Android 17 SDK 빌드까지 지원합니다.
+- 따라서 **Android 8.0 (API 26) ~ Android 16/17 (API 36~37)** 전 구간을 공식 지원합니다.
+
+### 버전별 대표 호환 기기
+
+아래 기기는 어디까지나 대표 예시이며, 각 구간의 OS 버전을 탑재한 기기라면 제조사와 모델에 관계없이 사용할 수 있습니다.
+
+| 구분 | Android / API | 대표 호환 기기 |
+| --- | --- | --- |
+| 최신 환경 | Android 15 ~ 16 / API 35~36 | Samsung Galaxy S24 / S23 시리즈, Galaxy Z Fold6 / Z Flip6, Galaxy A55 / A35, Google Pixel 8 / 9 시리즈 |
+| 안정 지원 (최근 기기) | Android 12 ~ 14 / API 31~34 | Samsung Galaxy S22 / S21 / S20 시리즈, Galaxy Note 20, Galaxy Z Fold3~5 / Z Flip3~5, Galaxy A53 / A54 / A34, Google Pixel 6 / 7 시리즈 |
+| 최소 지원 (구형 기기) | Android 8.0 ~ 11 / API 26~30 | Samsung Galaxy S10 / S9 / S8 시리즈, Galaxy Note 10 / 9 / 8, 기타 Android 8.0(Oreo) 이상을 탑재한 안드로이드 스마트폰 |
+
+### 최신 안드로이드 대응 사항
+
+- **Edge-to-Edge**: 시스템 바 영역까지 화면을 확장하고 인셋을 처리합니다. Android 15 이상에서 기본으로 적용되는 동작에 맞춰 설계했습니다.
+- **예측형 뒤로 가기**: 매니페스트에 `enableOnBackInvokedCallback="true"`를 지정했습니다.
+- **16KB 페이지 정렬**: 앱이 직접 포함하는 네이티브 라이브러리가 없어 별도 정렬 작업 없이 16KB 페이지 크기 기기와 호환됩니다.
+- **생체인증**: 지문·얼굴 인증(`BiometricPrompt`)은 생체 센서를 지원하는 기기에서 동작하며, 지원하지 않는 기기에서도 4자리 PIN 잠금을 사용할 수 있습니다.
+- **검증 기준**: 최종 검증은 에뮬레이터(API 37)와 Android 15 Robolectric 테스트로 수행했습니다. 표준 AndroidX API만 사용하므로 제조사와 관계없이 동일하게 동작하도록 설계했습니다.
+
+## 직접 빌드하기 (개발자용)
+
+소스에서 직접 빌드하려는 개발자를 위한 안내입니다.
+
+### 사전 준비
+- JDK 17
+- Android SDK (compileSdk 37 플랫폼, build-tools 36.0.0)
+- 프로젝트 루트의 `local.properties`에 SDK 경로를 지정합니다.
+
+```properties
+sdk.dir=/Users/<사용자>/Library/Android/sdk
+```
+
+### 내려받기, 빌드, 테스트
+
+```sh
+git clone https://github.com/bodyMist/OpenBudgetBook.git
+cd OpenBudgetBook
+./gradlew assembleDebug testDebugUnitTest lintDebug
+```
+
+JDK 17이 기본 JDK가 아니라면 `JAVA_HOME`을 지정해 실행합니다.
+
+```sh
+JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home ./gradlew assembleDebug testDebugUnitTest lintDebug
+```
+
+디버그 APK는 `app/build/outputs/apk/debug/app-debug.apk`에 생성됩니다.
+
+### 기기에 설치하기
+1. 기기에서 개발자 옵션과 USB 디버깅을 켭니다.
+2. USB로 연결한 뒤 `adb devices`로 기기가 인식되는지 확인합니다.
+3. 다음 명령어로 설치합니다.
+
+```sh
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+### 릴리즈 배포 (GitHub Actions)
+
+`main` 브랜치에서 버전 태그를 만들어 푸시하면 `.github/workflows/release.yml` 워크플로우가 실행됩니다. 이 워크플로우는 단위 테스트를 수행하고 APK를 빌드한 뒤, `SHA256SUMS.txt`와 함께 GitHub Releases에 첨부합니다.
+
+```sh
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+Actions 탭에서 `workflow_dispatch`로 수동 실행하면 릴리즈를 만들지 않고 빌드 결과를 워크플로우 아티팩트로만 내려받을 수 있습니다.
+
+## 기술 스택 및 프로젝트 구조
+
+### 기술 스택
 
 | 구분 | 버전 |
 | --- | --- |
@@ -77,77 +177,7 @@ Galaxy S25+ (Android 15 이상, One UI 7 이상) 환경에 맞춰 다듬었습�
 
 > Compose BOM 2026.11 이상(Compose 1.13)은 compileSdk 37.1이 필요하므로, 해당 플랫폼을 설치하기 전까지는 2026.09.00을 유지합니다.
 
-## 지원 버전 및 호환 기기
-
-### 지원 Android 버전 범위
-
-- **최소 지원**: Android 8.0 Oreo (API 26)
-- **타깃 / 최신 대응**: Android 16 (API 36), `compileSdk 37`로 Android 17 SDK 빌드까지 지원합니다.
-- 따라서 **Android 8.0 (API 26) ~ Android 16/17 (API 36~37)** 전 구간을 공식 지원합니다.
-
-### 버전별 대표 호환 기기
-
-아래 기기는 어디까지나 대표 예시이며, 각 구간의 OS 버전을 탑재한 기기라면 제조사와 모델에 관계없이 사용할 수 있습니다.
-
-| 구분 | Android / API | 대표 호환 기기 |
-| --- | --- | --- |
-| 최적화 기준 | Android 15 ~ 16 (One UI 7+) / API 35~36 | Samsung Galaxy S25 / **S25+** / S25 Ultra, Galaxy S24 / S23 시리즈, Galaxy Z Fold6 / Z Flip6, Galaxy A55 / A35, Google Pixel 8 / 9 시리즈 |
-| 안정 지원 (최근 기기) | Android 12 ~ 14 / API 31~34 | Samsung Galaxy S22 / S21 / S20 시리즈, Galaxy Note 20, Galaxy Z Fold3~5 / Z Flip3~5, Galaxy A53 / A54 / A34, Google Pixel 6 / 7 시리즈 |
-| 최소 지원 (구형 기기) | Android 8.0 ~ 11 / API 26~30 | Samsung Galaxy S10 / S9 / S8 시리즈, Galaxy Note 10 / 9 / 8, 기타 Android 8.0(Oreo) 이상을 탑재한 안드로이드 스마트폰 |
-
-### 버전별 참고 사항
-
-- Edge-to-Edge, 예측형 뒤로 가기, 16KB 페이지 정렬 등은 Android 15 이상(Galaxy S25+) 환경에 맞춰 최적화했습니다.
-- 지문·얼굴 생체인증(`BiometricPrompt`)은 생체 센서를 지원하는 기기에서 동작하며, 지원하지 않는 기기에서도 4자리 PIN 잠금을 사용할 수 있습니다.
-- 최종 검증은 에뮬레이터(API 37)와 Android 15 Robolectric 테스트를 기준으로 수행했습니다. Galaxy S25+ 외의 기기에서도 표준 AndroidX API만 사용하므로 동일하게 동작하도록 설계했습니다.
-
-## 시작하기
-
-### 사전 준비
-- JDK 17
-- Android SDK (compileSdk 37 플랫폼, build-tools 36.0.0)
-- 프로젝트 루트의 `local.properties`에 SDK 경로를 지정합니다.
-
-```properties
-sdk.dir=/Users/<사용자>/Library/Android/sdk
-```
-
-### 빌드와 테스트
-
-```sh
-./gradlew assembleDebug testDebugUnitTest lintDebug
-```
-
-JDK 17이 기본 JDK가 아니라면 `JAVA_HOME`을 지정해 실행합니다.
-
-```sh
-JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home ./gradlew assembleDebug testDebugUnitTest lintDebug
-```
-
-디버그 APK는 `app/build/outputs/apk/debug/app-debug.apk`에 생성됩니다.
-
-### 실기기 설치 (Galaxy S25+ 등)
-1. 기기에서 개발자 옵션과 USB 디버깅을 켭니다.
-2. USB로 연결한 뒤 `adb devices`로 기기가 인식되는지 확인합니다.
-3. 다음 명령어로 설치합니다.
-
-```sh
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
-
-## 사용 팁
-
-### 결제 알림 자동 입력 켜기
-1. 앱의 **설정** 탭에서 알림 자동 입력 항목을 선택합니다.
-2. 안내에 따라 시스템의 **알림 접근 권한** 화면으로 이동해 오픈가계부를 허용합니다.
-3. 결제 알림이 오면 등록 대기함에 쌓이며, 설정에서 자동 등록을 켜면 확인 없이 바로 저장됩니다.
-
-### 편한가계부 데이터 옮기기
-1. 기존 편한가계부 앱에서 데이터를 엑셀(`.xlsx`) 또는 CSV로 내보냅니다.
-2. 파일을 기기로 옮긴 뒤, 오픈가계부 **설정**의 가져오기 메뉴에서 파일을 선택합니다.
-3. 미리보기에서 건수와 내용을 확인하고 가져오기를 실행합니다. 같은 파일을 다시 가져와도 중복 거래는 건너뜁니다.
-
-## 프로젝트 구조
+### 프로젝트 구조
 
 ```
 app/src/main/java/com/bodymist/openbudgetbook/
@@ -175,11 +205,6 @@ app/src/main/java/com/bodymist/openbudgetbook/
 - **복식부기 규칙**: 금액은 `Long` 타입의 원화(KRW)이며, 거래 유형은 `INCOME`, `EXPENSE`, `TRANSFER`입니다. 수입은 자산이 늘고, 지출은 자산이 줄며(신용카드의 음수 잔액은 카드 빚을 뜻합니다), 이체는 출금 자산이 줄고 입금 자산이 늘어납니다. 잔액이 양수이면 자산, 음수이면 부채로 보며 `netWorth = totalAssets - totalLiabilities`로 계산합니다.
 - **화면 구성**: 하단 탭은 각 탭의 홈 화면에서만 표시되고, 하위 화면은 전체 화면으로 열립니다.
 
-### Galaxy S25+ 호환성
-- **Edge-to-Edge**: 시스템 바 영역까지 화면을 확장하고 인셋을 처리합니다.
-- **예측형 뒤로 가기**: 매니페스트에 `enableOnBackInvokedCallback="true"`를 지정했습니다.
-- **16KB 페이지 정렬**: 앱이 직접 포함하는 네이티브 라이브러리가 없어 별도 정렬 작업 없이 16KB 페이지 크기 기기와 호환됩니다.
-
 ## 테스트 현황
 
 JUnit 4와 Robolectric 기반의 단위 테스트 14개 파일에 총 135개 테스트가 있습니다.
@@ -197,8 +222,9 @@ JUnit 4와 Robolectric 기반의 단위 테스트 14개 파일에 총 135개 테
 ./gradlew testDebugUnitTest
 ```
 
-## 참고
+## 참고 및 기여
 
-- 개인 프로젝트이며, 현재 별도의 라이선스 파일은 포함되어 있지 않습니다.
+- 버그 제보와 기능 제안, 풀 리퀘스트는 [GitHub Issues](https://github.com/bodyMist/OpenBudgetBook/issues)에서 환영합니다.
 - 광고, 분석 도구, 네트워크 추적을 사용하지 않습니다. 앱은 인터넷 권한 없이 동작합니다.
 - 편한가계부와 Realbyte는 각 소유자의 상표이며, 이 프로젝트와 공식적인 관련이 없습니다.
+- 현재 별도의 라이선스 파일은 포함되어 있지 않습니다. 재사용이나 재배포를 계획한다면 이슈로 문의해 주세요.
