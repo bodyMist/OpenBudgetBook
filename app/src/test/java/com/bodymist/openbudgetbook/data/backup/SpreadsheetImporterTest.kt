@@ -19,9 +19,9 @@ import java.util.zip.ZipOutputStream
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], manifest = Config.NONE)
-class MoneyManagerImporterTest {
+class SpreadsheetImporterTest {
     private val db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), BudgetDatabase::class.java).build()
-    private val importer = MoneyManagerImporter(db)
+    private val importer = SpreadsheetImporter(db)
     private val header = "날짜,자산,분류,내용,금액,수입/지출,메모"
     private val line = "2025-12-21 12:00:00,은행,식비,점심,12500,지출,회사"
 
@@ -48,7 +48,7 @@ class MoneyManagerImporterTest {
         assertEquals(12500L, data.records[0].amount)
         assertEquals("모임 [점심]", data.records[0].memo)
         assertEquals("연말상여", data.records[1].title)
-        assertEquals(MoneyManagerImportResult(3, 0), importer.executeImport(data))
+        assertEquals(SpreadsheetImportResult(3, 0), importer.executeImport(data))
         val accounts = db.accountDao().getAll().associate { it.id to it.name }
         val transfer = db.transactionDao().getAll().single { it.type == TransactionType.TRANSFER }
         assertEquals("통장", accounts[transfer.accountId])
@@ -242,8 +242,8 @@ class MoneyManagerImporterTest {
     @Test fun duplicatesMatchExistingRowsAndAreRecheckedAtConfirmation() = runBlocking {
         val first = preview("$header\n" + line.replace("은행", "Bank").replace("식비", "Food"))
         assertEquals(0, first.duplicateCount)
-        assertEquals(MoneyManagerImportResult(1, 0), importer.executeImport(first))
-        assertEquals(MoneyManagerImportResult(0, 1), importer.executeImport(first))
+        assertEquals(SpreadsheetImportResult(1, 0), importer.executeImport(first))
+        assertEquals(SpreadsheetImportResult(0, 1), importer.executeImport(first))
         val same = line.replace("은행", " bank ").replace("식비", "FOOD")
         val data = preview("$header\n$same\n" + same.replace("점심", "저녁") + "\n" +
             same.replace("FOOD", "카페").replace("회사", "개인"))
@@ -251,9 +251,9 @@ class MoneyManagerImporterTest {
         assertEquals(1, data.withoutDuplicates.totalParsedCount)
         assertTrue(data.withoutDuplicates.newCategoryPairs.isEmpty())
         assertTrue(data.newAccountNames.isEmpty())
-        assertEquals(MoneyManagerImportResult(1, 2), importer.executeImport(data))
+        assertEquals(SpreadsheetImportResult(1, 2), importer.executeImport(data))
         assertEquals(1, db.categoryDao().count())
-        assertEquals(MoneyManagerImportResult(3, 0), importer.executeImport(data, skipDuplicates = false))
+        assertEquals(SpreadsheetImportResult(3, 0), importer.executeImport(data, skipDuplicates = false))
         assertEquals(5, db.transactionDao().getAll().size)
         assertEquals(2, db.categoryDao().count())
         assertEquals(1, db.accountDao().count())
@@ -264,7 +264,7 @@ class MoneyManagerImporterTest {
         importer.executeImport(preview("$header\n$transfer"))
         val data = preview("$header\n$transfer\n" + transfer.replace(",B,", ",C,"))
         assertEquals(1, data.duplicateCount)
-        assertEquals(MoneyManagerImportResult(1, 1), importer.executeImport(data))
+        assertEquals(SpreadsheetImportResult(1, 1), importer.executeImport(data))
         assertEquals(3, db.accountDao().count())
     }
 

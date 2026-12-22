@@ -24,8 +24,8 @@ import androidx.compose.ui.window.Popup
 import com.bodymist.openbudgetbook.data.backup.BackupImportResult
 import com.bodymist.openbudgetbook.data.backup.BudgetBackupManager
 import com.bodymist.openbudgetbook.data.backup.ImportSizeException
-import com.bodymist.openbudgetbook.data.backup.MoneyManagerImportPreview
-import com.bodymist.openbudgetbook.data.backup.MoneyManagerImporter
+import com.bodymist.openbudgetbook.data.backup.SpreadsheetImportPreview
+import com.bodymist.openbudgetbook.data.backup.SpreadsheetImporter
 import com.bodymist.openbudgetbook.data.backup.UnsupportedLegacyXlsException
 import com.bodymist.openbudgetbook.ui.common.LocalAppContainer
 import kotlinx.coroutines.CancellationException
@@ -44,10 +44,10 @@ internal fun backupSection(): @Composable () -> Unit {
     val container = LocalAppContainer.current
     var restoreUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var preview by remember { mutableStateOf<MoneyManagerImportPreview?>(null) }
+    var preview by remember { mutableStateOf<SpreadsheetImportPreview?>(null) }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    val importer = remember(container) { MoneyManagerImporter(container.database) }
+    val importer = remember(container) { SpreadsheetImporter(container.database) }
 
     fun feedback(message: String) {
         if (scope.isActive) {
@@ -166,7 +166,7 @@ internal fun backupSection(): @Composable () -> Unit {
             SettingRow("엑셀(CSV) 내보내기", icon = Icons.Rounded.TableChart, enabled = !busy) {
                 csv.launch("오픈가계부-${LocalDate.now()}.csv")
             }
-            SettingRow("편한가계부 데이터 가져오기", "엑셀(.xlsx) · CSV · TSV 파일 불러오기",
+            SettingRow("엑셀·CSV 데이터 가져오기", "엑셀(.xlsx) · CSV · TSV 가계부 파일 불러오기",
                 Icons.Rounded.FileOpen, enabled = !busy) {
                 picker.launch(arrayOf("*/*"))
             }
@@ -178,7 +178,7 @@ internal fun backupSection(): @Composable () -> Unit {
 
 @Composable
 private fun ImportPreviewDialog(
-    preview: MoneyManagerImportPreview,
+    preview: SpreadsheetImportPreview,
     onDismiss: () -> Unit,
     onConfirm: (Boolean) -> Unit,
 ) {

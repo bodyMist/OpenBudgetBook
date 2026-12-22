@@ -128,8 +128,7 @@ fun ThemeMode.isDark(): Boolean = when (this) {
 }
 
 /**
- * App theme. Brand colors are used instead of dynamic color so income/expense meaning stays
- * consistent with Realbyte-style ledgers (red = expense, blue = income).
+ * Fixed ledger colors keep expenses red and income blue across themes.
  */
 @Composable
 fun OpenBudgetBookTheme(

@@ -30,7 +30,7 @@ internal class ImportSizeException : IllegalArgumentException(
     "파일이 너무 큽니다. 기간별로 나누어 저장한 뒤 다시 가져와 주세요.",
 )
 
-data class MoneyManagerRecord(
+data class ImportedLedgerRecord(
     val dateEpochMillis: Long,
     val type: TransactionType,
     val amount: Long,
@@ -48,9 +48,9 @@ data class MoneyManagerRecord(
 private fun String.key() = trim().lowercase()
 private fun Pair<String, CategoryType>.key() = first.key() to second
 
-class MoneyManagerImportPreview internal constructor(
+class SpreadsheetImportPreview internal constructor(
     val sourceFormatLabel: String,
-    val records: List<MoneyManagerRecord>,
+    val records: List<ImportedLedgerRecord>,
     /** Malformed rows only. The transfer-in rows are reported separately. */
     val skippedRowCount: Int,
     val skippedTransferInCount: Int,
@@ -65,19 +65,19 @@ class MoneyManagerImportPreview internal constructor(
     val duplicateCount = duplicates.size
 
     // Compute both sets of counts off the main thread, before displaying the dialog.
-    internal val withoutDuplicates: MoneyManagerImportPreview = if (duplicates.isEmpty()) this else {
+    internal val withoutDuplicates: SpreadsheetImportPreview = if (duplicates.isEmpty()) this else {
         val selected = records.filterIndexed { index, _ -> index !in duplicates }
         val categories = selected.mapNotNullTo(mutableSetOf()) { it.categoryPair?.key() }
         // A duplicate always references existing accounts, but can have a new category.
-        MoneyManagerImportPreview(sourceFormatLabel, selected, skippedRowCount, skippedTransferInCount,
+        SpreadsheetImportPreview(sourceFormatLabel, selected, skippedRowCount, skippedTransferInCount,
             newAccountNames, newCategoryPairs.filter { it.key() in categories }, emptySet())
     }
 }
 
-data class MoneyManagerImportResult(val insertedCount: Int, val skippedDuplicateCount: Int)
+data class SpreadsheetImportResult(val insertedCount: Int, val skippedDuplicateCount: Int)
 
-class MoneyManagerImporter(private val database: BudgetDatabase) {
-    suspend fun previewImport(inputStream: InputStream, fileName: String? = null): MoneyManagerImportPreview =
+class SpreadsheetImporter(private val database: BudgetDatabase) {
+    suspend fun previewImport(inputStream: InputStream, fileName: String? = null): SpreadsheetImportPreview =
         withContext(Dispatchers.IO) {
             val table = TableParser(ZoneId.systemDefault())
             val format = table.read(inputStream, fileName)
@@ -92,15 +92,15 @@ class MoneyManagerImporter(private val database: BudgetDatabase) {
                     }
                     row.categoryPair?.let { if (it.key() !in categories) newCategories.putIfAbsent(it.key(), it) }
                 }
-                MoneyManagerImportPreview(format, table.records, table.skipped, table.transferIns,
+                SpreadsheetImportPreview(format, table.records, table.skipped, table.transferIns,
                     newAccounts.values.toList(), newCategories.values.toList(), duplicates(table.records, accounts))
             }
         }
 
     suspend fun executeImport(
-        preview: MoneyManagerImportPreview,
+        preview: SpreadsheetImportPreview,
         skipDuplicates: Boolean = true,
-    ): MoneyManagerImportResult = database.withTransaction {
+    ): SpreadsheetImportResult = database.withTransaction {
         val accounts = accountIds()
         val categories = categoryIds()
         val groups = database.accountGroupDao().getAll().associateTo(mutableMapOf()) { it.type to it.id }
@@ -148,7 +148,7 @@ class MoneyManagerImporter(private val database: BudgetDatabase) {
             }
         }
         if (batch.isNotEmpty()) database.transactionDao().insertAll(batch)
-        MoneyManagerImportResult(preview.records.size - skipped.size, skipped.size)
+        SpreadsheetImportResult(preview.records.size - skipped.size, skipped.size)
     }
 
     private suspend fun accountIds() = database.accountDao().getAll()
@@ -162,7 +162,7 @@ class MoneyManagerImporter(private val database: BudgetDatabase) {
         val accountId: Long, val toAccountId: Long?, val title: String,
     )
 
-    private fun duplicates(records: List<MoneyManagerRecord>, accounts: Map<String, Long>): Set<Int> {
+    private fun duplicates(records: List<ImportedLedgerRecord>, accounts: Map<String, Long>): Set<Int> {
         if (records.isEmpty() || accounts.isEmpty()) return emptySet()
         val existing = mutableSetOf<TransactionKey>()
         val sql = """
@@ -196,7 +196,7 @@ class MoneyManagerImporter(private val database: BudgetDatabase) {
 }
 
 private class TableParser(private val zone: ZoneId) {
-    val records = mutableListOf<MoneyManagerRecord>()
+    val records = mutableListOf<ImportedLedgerRecord>()
     var skipped = 0
     var transferIns = 0
     private var columns: Columns? = null
@@ -277,7 +277,7 @@ private class TableParser(private val zone: ZoneId) {
             listOf(memo, "[$subcategory]").filter { it.isNotBlank() }.joinToString(" ")
         } else memo
         if (records.size >= 100_000) throw ImportSizeException()
-        records += MoneyManagerRecord(
+        records += ImportedLedgerRecord(
             date.atZone(zone).toInstant().toEpochMilli(), type, amount, account, to,
             category.takeIf { !transfer && it.isNotBlank() }, title.ifBlank { subcategory }, note,
             field(schema.installments).toIntOrNull()?.takeIf { it > 0 },

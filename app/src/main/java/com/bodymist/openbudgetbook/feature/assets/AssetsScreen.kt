@@ -174,7 +174,7 @@ fun AssetsScreen(
     }
 }
 
-/** 편한가계부-style 3-column strip: 자산 | 부채 | 합계. */
+/** 3-column summary strip: 자산 | 부채 | 합계. */
 @Composable
 internal fun NetWorthStrip(summary: AssetSummary, modifier: Modifier = Modifier) {
     val colors = OpenBudgetBookTheme.budgetColors
