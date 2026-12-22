@@ -77,6 +77,30 @@ Galaxy S25+ (Android 15 이상, One UI 7 이상) 환경에 맞춰 다듬었습�
 
 > Compose BOM 2026.11 이상(Compose 1.13)은 compileSdk 37.1이 필요하므로, 해당 플랫폼을 설치하기 전까지는 2026.09.00을 유지합니다.
 
+## 지원 버전 및 호환 기기
+
+### 지원 Android 버전 범위
+
+- **최소 지원**: Android 8.0 Oreo (API 26)
+- **타깃 / 최신 대응**: Android 16 (API 36), `compileSdk 37`로 Android 17 SDK 빌드까지 지원합니다.
+- 따라서 **Android 8.0 (API 26) ~ Android 16/17 (API 36~37)** 전 구간을 공식 지원합니다.
+
+### 버전별 대표 호환 기기
+
+아래 기기는 어디까지나 대표 예시이며, 각 구간의 OS 버전을 탑재한 기기라면 제조사와 모델에 관계없이 사용할 수 있습니다.
+
+| 구분 | Android / API | 대표 호환 기기 |
+| --- | --- | --- |
+| 최적화 기준 | Android 15 ~ 16 (One UI 7+) / API 35~36 | Samsung Galaxy S25 / **S25+** / S25 Ultra, Galaxy S24 / S23 시리즈, Galaxy Z Fold6 / Z Flip6, Galaxy A55 / A35, Google Pixel 8 / 9 시리즈 |
+| 안정 지원 (최근 기기) | Android 12 ~ 14 / API 31~34 | Samsung Galaxy S22 / S21 / S20 시리즈, Galaxy Note 20, Galaxy Z Fold3~5 / Z Flip3~5, Galaxy A53 / A54 / A34, Google Pixel 6 / 7 시리즈 |
+| 최소 지원 (구형 기기) | Android 8.0 ~ 11 / API 26~30 | Samsung Galaxy S10 / S9 / S8 시리즈, Galaxy Note 10 / 9 / 8, 기타 Android 8.0(Oreo) 이상을 탑재한 안드로이드 스마트폰 |
+
+### 버전별 참고 사항
+
+- Edge-to-Edge, 예측형 뒤로 가기, 16KB 페이지 정렬 등은 Android 15 이상(Galaxy S25+) 환경에 맞춰 최적화했습니다.
+- 지문·얼굴 생체인증(`BiometricPrompt`)은 생체 센서를 지원하는 기기에서 동작하며, 지원하지 않는 기기에서도 4자리 PIN 잠금을 사용할 수 있습니다.
+- 최종 검증은 에뮬레이터(API 37)와 Android 15 Robolectric 테스트를 기준으로 수행했습니다. Galaxy S25+ 외의 기기에서도 표준 AndroidX API만 사용하므로 동일하게 동작하도록 설계했습니다.
+
 ## 시작하기
 
 ### 사전 준비
