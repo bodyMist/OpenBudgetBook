@@ -15,7 +15,7 @@ import androidx.room.RoomDatabase
         PendingNotificationEntity::class,
     ],
     version = 1,
-    exportSchema = false,
+    exportSchema = true,
 )
 abstract class BudgetDatabase : RoomDatabase() {
     abstract fun accountGroupDao(): AccountGroupDao

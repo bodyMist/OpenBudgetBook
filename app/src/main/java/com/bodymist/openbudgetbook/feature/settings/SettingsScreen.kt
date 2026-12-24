@@ -1,5 +1,8 @@
 package com.bodymist.openbudgetbook.feature.settings
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
 import android.widget.Toast
 import androidx.biometric.BiometricManager
 import androidx.compose.foundation.layout.*
@@ -13,6 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.core.net.toUri
+import com.bodymist.openbudgetbook.BuildConfig
 import com.bodymist.openbudgetbook.data.preferences.LedgerSubTab
 import com.bodymist.openbudgetbook.data.preferences.ThemeMode
 import com.bodymist.openbudgetbook.feature.settings.security.AUTHENTICATORS
@@ -29,7 +34,7 @@ private val tabs = mapOf(
     LedgerSubTab.DAILY to "일일", LedgerSubTab.CALENDAR to "달력",
     LedgerSubTab.MONTHLY to "월별", LedgerSubTab.SUMMARY to "합계",
 )
-private enum class Dialog { THEME, COLOR_THEME, TAB, DAY, SET_PIN, DISABLE_LOCK }
+private enum class Dialog { THEME, COLOR_THEME, TAB, DAY, SET_PIN, DISABLE_LOCK, PRIVACY, LICENSE }
 
 @Composable
 fun SettingsScreen(onInbox: () -> Unit, onCategories: () -> Unit, onBudgets: () -> Unit) {
@@ -94,13 +99,29 @@ fun SettingsScreen(onInbox: () -> Unit, onCategories: () -> Unit, onBudgets: () 
         item {
             SettingsGroup("앱 정보") {
                 Column(Modifier.padding(16.dp)) {
-                    Text("오픈가계부 v1.0", style = MaterialTheme.typography.titleMedium)
+                    Text("오픈가계부 v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
                     Text("광고 없음 · 100% 로컬 저장", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                SettingRow("개인정보처리방침", icon = Icons.Rounded.PrivacyTip) { dialog = Dialog.PRIVACY }
+                SettingRow("오픈소스 라이선스 (MIT)", icon = Icons.Rounded.Code) { dialog = Dialog.LICENSE }
             }
         }
     }
     when (dialog) {
+        Dialog.PRIVACY -> AppInfoDialog(
+            "개인정보처리방침",
+            "오픈가계부는 인터넷 권한 없이 작동하며 개인정보 수집·전송·제3자 제공, 광고·추적을 하지 않습니다.\n\n" +
+                "거래, 자산, 예산, 설정 및 결제 알림 파싱 내역은 기기 내부에만 저장됩니다. 알림 접근은 결제·입출금 알림 자동 기록에, 생체 인증은 앱 잠금 해제에만 사용됩니다.\n\n" +
+                "앱 삭제 또는 Android 설정의 저장공간 데이터 삭제로 내부 데이터를 지울 수 있습니다. JSON 백업·복원은 거래·자산·분류·예산을 대상으로 하며 설정과 알림함은 포함하지 않습니다. 백업 파일은 사용자가 별도로 관리·삭제해야 합니다.\n\n" +
+                "시행일: 2026-12-24\n문의: GitHub Issues\n문서 열기는 외부 브라우저를 사용하며 인터넷 연결이 필요합니다.",
+            "문서 열기", "https://github.com/bodyMist/OpenBudgetBook/blob/main/PRIVACY.md", dismiss,
+        )
+        Dialog.LICENSE -> AppInfoDialog(
+            "오픈소스 라이선스 (MIT)",
+            "오픈가계부는 MIT 라이선스로 공개됩니다. 저작권 및 허가 고지를 유지하면 사용·복제·수정·배포·판매할 수 있습니다. 소프트웨어는 보증 없이 제공되며 저작자는 손해에 대한 책임을 지지 않습니다.\n\n" +
+                "전체 라이선스와 저작권 고지는 저장소의 LICENSE 파일에서 확인할 수 있습니다. 저장소 열기는 외부 브라우저를 사용하며 인터넷 연결이 필요합니다.",
+            "GitHub 저장소 열기", "https://github.com/bodyMist/OpenBudgetBook", dismiss,
+        )
         Dialog.COLOR_THEME -> ColorThemeDialog(current.colorTheme, dismiss) {
             scope.launch { settings.setColorTheme(it) }
         }
@@ -122,6 +143,26 @@ fun SettingsScreen(onInbox: () -> Unit, onCategories: () -> Unit, onBudgets: () 
             if (hash == null) settings.clearLock() else settings.enableLock(hash)
         }
         null -> Unit
+    }
+}
+
+@Composable
+private fun AppInfoDialog(title: String, summary: String, action: String, url: String, dismiss: () -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(title) },
+        text = { Text(summary, Modifier.verticalScroll(rememberScrollState())) },
+        confirmButton = { TextButton(onClick = { openAppInfoDocument(context, url) }) { Text(action) } },
+        dismissButton = { TextButton(onClick = dismiss) { Text("닫기") } },
+    )
+}
+
+internal fun openAppInfoDocument(context: Context, url: String) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, "문서를 열 수 있는 브라우저가 없습니다.", Toast.LENGTH_LONG).show()
     }
 }
 
