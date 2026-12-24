@@ -55,6 +55,24 @@ class StoreAssetsValidationTest {
         checkPng("banner-1024x578.png", 1024, 578)
     }
 
+    @Test fun `실제 앱 스크린샷 여섯 장이 원스토어 PNG 규격을 지킨다`() {
+        listOf("01-ledger.png", "02-stats-donut.png", "03-stats-trend.png", "04-assets.png",
+            "05-notification-parser.png", "06-color-theme.png").forEach { name ->
+            val file = File(root, "store/onestore/assets/screenshots/$name")
+            assertTrue("스크린샷 누락: $name", file.isFile)
+            assertTrue("스크린샷 용량 초과 또는 빈 파일: $name", file.length() in 33L..1_000_000L)
+            val header = file.inputStream().use { it.readNBytes(24) }
+            assertEquals("PNG 헤더 길이 오류: $name", 24, header.size)
+            assertArrayEquals(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A),
+                header.copyOfRange(0, 8))
+            val data = ByteBuffer.wrap(header)
+            assertEquals(13, data.getInt(8))
+            assertEquals("IHDR", header.copyOfRange(12, 16).decodeToString())
+            assertTrue("스크린샷 너비 초과: $name", data.getInt(16) in 1..1300)
+            assertTrue("스크린샷 높이 초과: $name", data.getInt(20) in 1..1300)
+        }
+    }
+
     private fun checkPng(name: String, width: Int, height: Int) {
         val file = File(root, "store/onestore/assets/$name")
         assertTrue("이미지 누락: $name", file.isFile)

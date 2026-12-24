@@ -84,7 +84,7 @@ sdk.dir=C:/Users/사용자명/AppData/Local/Android/Sdk
 | --- | --- | --- | --- |
 | 대표 아이콘 | `assets/icon-512x512.png` | 정확히 512 × 512 | PNG, 1,000,000바이트 이하 |
 | 메인 배너 | `assets/banner-1024x578.png` | 정확히 1024 × 578 | PNG, 1,000,000바이트 이하 |
-| 스크린샷 | 2~8장, 권장 6장 | 가로·세로 각각 최대 1300픽셀, 세로 화면 예: 600 × 1300 | PNG 또는 콘솔 허용 형식, 장당 1,000,000바이트 이하 |
+| 스크린샷 | `assets/screenshots/`에 실제 촬영본 6장 준비됨 | 모두 585 × 1300, 원본 종횡비 9:20 유지 | PNG, 장당 1,000,000바이트 이하 |
 
 대표 아이콘은 실제 런처 벡터의 108 × 108 좌표와 비율을 유지하고 인디고 배경을 전체에 채웠습니다. 배너는 인디고 그라데이션·맑은 고딕·실제 앱 심볼을 사용합니다. `generate_assets.ps1`로 다시 생성할 수 있습니다.
 
@@ -92,6 +92,31 @@ sdk.dir=C:/Users/사용자명/AppData/Local/Android/Sdk
 - [ ] 실물 앱 화면을 촬영하고 실제 금융 정보·이름·계좌번호·상태 표시줄 알림을 노출하지 않습니다.
 
 ## 5. 데모 복원과 스크린샷 6장 촬영
+
+2026-12-25에 임시 Pixel 7 AVD의 Android 34에서 최신 디버그 APK를 실행하고, 시스템 파일 선택기의 JSON 백업 복원 흐름을 거쳐 아래 실제 앱 스크린샷 6장을 준비했습니다. `assets/screenshots/`의 파일을 업로드하고 팀장이 최종 시각 검수합니다. 서울 시간대·라이트 모드·기본 글자 크기와 화면 배율을 사용했으며, 데모 모드로 시계 10:00·배터리 100%·알림 아이콘 숨김을 적용했습니다.
+
+| 준비된 파일 | 내용 | 해상도 | 파일 크기 |
+| --- | --- | --- | ---: |
+| [01-ledger.png](assets/screenshots/01-ledger.png) | 2026년 12월 일일 가계부와 수입·지출·합계 | 585 × 1300 | 137,372바이트 |
+| [02-stats-donut.png](assets/screenshots/02-stats-donut.png) | 12월 지출 도넛과 분류별 범례 | 585 × 1300 | 130,650바이트 |
+| [03-stats-trend.png](assets/screenshots/03-stats-trend.png) | 2026년 7~12월 수입·지출 추이 | 585 × 1300 | 111,852바이트 |
+| [04-assets.png](assets/screenshots/04-assets.png) | 자산·부채·순자산 요약과 은행·카드·현금 | 585 × 1300 | 112,072바이트 |
+| [05-notification-parser.png](assets/screenshots/05-notification-parser.png) | 가상 알림의 동네서점·-12,500원·신한카드 분석 결과 | 585 × 1300 | 132,641바이트 |
+| [06-color-theme.png](assets/screenshots/06-color-theme.png) | 5종 색상 테마와 스와치 선택 화면 | 585 × 1300 | 129,527바이트 |
+
+원본 1080 × 2400 화면을 고품질 바이큐빅 방식으로 축소했습니다. 여섯 장 모두 원본 종횡비를 유지하며 PNG 헤더·해상도·용량 검사와 직접 시각 확인을 통과했습니다. 8픽셀 간격 표본에서 이미지별 고유 색상은 498~609개, 최빈색 비율은 34.0~79.0%, 검정 픽셀 비율은 0.3% 이하로 확인해 검은 화면·단색 빈 화면을 배제했습니다. 오류 토스트와 키보드 가림도 없습니다. 도넛은 ‘주거/통신’ 조각을 선택해 중앙에 전체 분류명·46.2%·725,000원을 표시했습니다. 긴 범례와 자산 메모의 일부는 현재 앱의 기본 줄임표로 표시됩니다.
+
+촬영용 `OpenBudgetBook_Phone_Capture`는 `adb -s emulator-5580 emu kill`로 종료하고 `avdmanager delete avd --name OpenBudgetBook_Phone_Capture`로 삭제했습니다. 기존 `Lenovo_Xiaoxin_Pad_Pro_12.7_2025` AVD는 수정하지 않았습니다. 정리 후 확인 결과는 다음과 같습니다.
+
+```text
+emulator -list-avds
+Lenovo_Xiaoxin_Pad_Pro_12.7_2025
+
+adb devices
+List of devices attached
+```
+
+임시 AVD의 `.avd` 디렉터리와 `.ini` 파일도 모두 존재하지 않는 것을 확인했습니다. 아래는 같은 화면을 다시 촬영할 때의 절차입니다.
 
 - [ ] 개인 기록이 없는 전용 테스트 기기·에뮬레이터를 사용합니다. 기존 기록이 있으면 먼저 JSON 백업을 안전한 위치에 저장합니다. 복원은 거래·자산·분류·예산을 교체하고 알림함을 비웁니다.
 - [ ] `store/onestore/sample-demo-backup.json`을 USB 등으로 기기에 복사한 뒤 **더보기 → JSON 백업 복원**에서 선택합니다. 앱에 인터넷 권한을 추가할 필요가 없습니다.
@@ -109,7 +134,7 @@ sdk.dir=C:/Users/사용자명/AppData/Local/Android/Sdk
 
 JSON 복원으로 알림함의 등록 대기 목록을 채울 수 없습니다. ‘테스트 알림 파싱’은 실제 파서를 실행하지만 결과를 저장하지 않습니다. 알림 접근 허용 없이 위 대화상자를 촬영할 수 있으며 이를 실제 수신 내역처럼 소개하지 않습니다. 실제 자동 입력을 검증하려면 별도로 알림 접근을 허용하고 알림 수신을 활성화합니다.
 
-촬영 전 글자 크기와 화면 배율을 기본값으로 맞추고 키보드는 필요한 경우에만 표시합니다. 원본 종횡비를 유지하며 최대 변을 1300픽셀 이하로 축소한 뒤 글자 가독성과 장당 용량을 확인합니다. 스크린샷은 이 패키지에서 자동 합성하지 않으며 실제 앱으로 별도 촬영합니다.
+촬영 전 글자 크기와 화면 배율을 기본값으로 맞추고 촬영 시 키보드를 닫습니다. 원본 종횡비를 유지하며 최대 변을 1300픽셀 이하로 축소한 뒤 글자 가독성과 장당 용량을 확인합니다. 스크린샷은 실제 앱 화면을 촬영해 준비하며 다시 촬영할 때에도 합성 화면을 사용하지 않습니다.
 
 ## 6. 바이너리 업로드·검증·출시
 
@@ -127,4 +152,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\store\onestore\generate_as
 .\gradlew.bat testDebugUnitTest
 ```
 
-문구 생성기는 공백과 줄바꿈을 포함한 글자 수를 출력합니다. `StoreAssetsValidationTest`는 실제 백업 파서와 검증 규칙, 데모 구성, PNG 헤더·해상도·용량, 필수 문서와 등록 문구 제한을 확인합니다. 테스트 결과는 `app/build/reports/tests/testDebugUnitTest/index.html`에서 확인합니다.
+문구 생성기는 공백과 줄바꿈을 포함한 글자 수를 출력합니다. `StoreAssetsValidationTest`는 실제 백업 파서와 검증 규칙, 데모 구성, 아이콘·배너 및 실제 스크린샷 6장의 PNG 헤더·해상도·용량, 필수 문서와 등록 문구 제한을 확인합니다. 2026-12-25에 `testDebugUnitTest`가 **BUILD SUCCESSFUL in 29s**로 완료되었고, 전체 19개 클래스·146개 테스트에서 실패·오류·건너뜀은 모두 0건입니다. 테스트 결과는 `app/build/reports/tests/testDebugUnitTest/index.html`에서 확인합니다.
