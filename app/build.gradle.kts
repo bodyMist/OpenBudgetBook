@@ -2,16 +2,15 @@ import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    // AGP 9 ships built-in Kotlin support, so org.jetbrains.kotlin.android is not applied.
+    // AGP 9의 내장 Kotlin 지원을 사용합니다.
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
 }
 
-// Release signing: environment variables (CI) take precedence over the root
-// keystore.properties file (local builds). Neither the keystore nor the
-// properties file is ever committed to Git.
+// 릴리즈 서명은 환경 변수를 우선하며, 없으면 로컬 keystore.properties를 사용합니다.
+// 키스토어와 설정 파일은 Git에 포함하지 않습니다.
 val keystoreProperties = Properties().apply {
     val file = rootProject.file("keystore.properties")
     if (file.isFile) file.inputStream().use { load(it) }
@@ -79,6 +78,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {
@@ -100,6 +100,7 @@ kotlin {
 
 ksp {
     arg("room.generateKotlin", "true")
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 dependencies {

@@ -147,9 +147,9 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ### 릴리즈 배포 (GitHub Actions)
 
-`main` 브랜치에서 버전 태그를 만들어 푸시하면 `.github/workflows/release.yml` 워크플로우가 실행됩니다. 이 워크플로우는 단위 테스트를 수행하고 R8로 최적화한 릴리즈 APK를 빌드하여 서명한 뒤, `OpenBudgetBook-<태그>.apk`와 `SHA256SUMS.txt`를 GitHub Releases에 첨부합니다.
+`main` 브랜치에서 버전 태그를 만들어 푸시하면 `.github/workflows/release.yml` 워크플로우가 실행됩니다. 이 워크플로우는 단위 테스트를 수행하고 R8로 최적화한 릴리즈 APK와 AAB를 빌드하고 각각 서명을 검증한 뒤, `OpenBudgetBook-<태그>.apk`, `OpenBudgetBook-<태그>.aab` 및 두 파일의 SHA-256 해시가 기록된 `SHA256SUMS.txt`를 GitHub Releases에 첨부합니다.
 
-서명된 릴리즈 APK를 배포하려면 저장소의 **Settings > Secrets and variables > Actions**에 다음 4개의 Secret을 먼저 등록해야 합니다. 하나라도 비어 있으면 태그 빌드는 오류 메시지와 함께 중단됩니다.
+서명된 릴리즈 APK·AAB를 배포하려면 저장소의 **Settings > Secrets and variables > Actions**에 다음 4개의 Secret을 먼저 등록해야 합니다. 하나라도 비어 있으면 태그 빌드는 오류 메시지와 함께 중단됩니다.
 
 | Secret | 설명 |
 | --- | --- |
@@ -158,14 +158,14 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 | `KEY_ALIAS` | 서명 키의 별칭 (예: `openbudgetbook`) |
 | `KEY_PASSWORD` | 서명 키의 비밀번호 |
 
-로컬에서 서명된 릴리즈 APK를 빌드할 때는 프로젝트 루트에 `keystore.properties`(`storeFile`, `storePassword`, `keyAlias`, `keyPassword`)를 만들거나 `RELEASE_STORE_FILE`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD` 환경 변수를 지정한 뒤 `./gradlew assembleRelease`를 실행합니다. 키스토어와 `keystore.properties`는 `.gitignore`에 등록되어 있으므로 절대 커밋하지 마세요.
+로컬에서 서명된 릴리즈 APK·AAB를 빌드할 때는 프로젝트 루트에 `keystore.properties`(`storeFile`, `storePassword`, `keyAlias`, `keyPassword`)를 만들거나 `RELEASE_STORE_FILE`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD` 환경 변수를 지정한 뒤 `./gradlew assembleRelease bundleRelease`를 실행합니다. 키스토어와 `keystore.properties`는 `.gitignore`에 등록되어 있으므로 절대 커밋하지 마세요.
 
 ```sh
 git tag v0.1.0
 git push origin v0.1.0
 ```
 
-Actions 탭에서 `workflow_dispatch`로 수동 실행하면 릴리즈를 만들지 않고 빌드 결과를 워크플로우 아티팩트로만 내려받을 수 있습니다.
+Actions 탭에서 `workflow_dispatch`로 수동 실행하면 릴리즈를 만들지 않고 APK, AAB, `SHA256SUMS.txt`를 워크플로우 아티팩트로 내려받을 수 있습니다. APK는 직접 설치용이며 AAB는 스토어 제출용입니다.
 
 ## 기술 스택 및 프로젝트 구조
 
@@ -220,7 +220,7 @@ app/src/main/java/com/bodymist/openbudgetbook/
 
 ## 테스트 현황
 
-JUnit 4와 Robolectric 기반의 단위 테스트 14개 파일에 총 135개 테스트가 있습니다.
+JUnit 4와 Robolectric 기반으로 데이터 처리, 화면 동작 및 오프라인 권한 정책을 검증합니다.
 
 | 영역 | 검증 내용 |
 | --- | --- |
@@ -230,6 +230,7 @@ JUnit 4와 Robolectric 기반의 단위 테스트 14개 파일에 총 135개 테
 | 가계부 | 계산기 수식 평가, 달력 격자 |
 | 통계, 자산 | 차트 수치 계산, 잔액 보정 |
 | 보안, 공통 | PIN 해시, 금액·날짜 포맷, 탭 내비게이션 |
+| 앱 정보, 배포 | 외부 문서 열기와 브라우저 부재 처리, 불필요한 권한·자동 백업 방지 |
 
 ```sh
 ./gradlew testDebugUnitTest
@@ -240,3 +241,4 @@ JUnit 4와 Robolectric 기반의 단위 테스트 14개 파일에 총 135개 테
 - 버그 제보와 기능 제안, 풀 리퀘스트는 [GitHub Issues](https://github.com/bodyMist/OpenBudgetBook/issues)에서 환영합니다.
 - 광고, 분석 도구, 네트워크 추적을 사용하지 않습니다. 앱은 인터넷 권한 없이 동작합니다.
 - 이 프로젝트는 [MIT License](LICENSE)로 배포됩니다. 라이선스 전문은 [LICENSE](LICENSE) 파일에서 확인할 수 있습니다.
+- 개인정보 및 권한 사용 안내는 [개인정보처리방침](PRIVACY.md)을 확인해 주세요. 앱 정보에서도 오프라인 요약을 읽을 수 있습니다.

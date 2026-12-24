@@ -46,7 +46,8 @@ fun NotificationInboxScreen(onBack: () -> Unit) {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("알림 접근 권한이 필요합니다.", style = MaterialTheme.typography.titleMedium)
-                    Text("Android 설정에서 오픈가계부가 알림을 읽도록 허용해 주세요. 결제와 입출금으로 인식한 알림은 기기에 저장합니다.")
+                    Text("카드·은행·간편결제 알림을 자동으로 가계부에 기록하려면 알림 접근 권한이 필요합니다. Android 설정에서 알림 읽기를 허용해 주세요.")
+                    Text("결제·입출금 알림만 인식하며, 인식한 알림과 거래 내역은 기기 내부에만 저장됩니다. 외부 서버로 전송되지 않습니다.")
                     Button(onClick = {
                         try {
                             NotificationAccessHelper.openListenerSettings(context)
@@ -56,6 +57,10 @@ fun NotificationInboxScreen(onBack: () -> Unit) {
                     }) { Text("권한 설정 열기") }
                 }
             }
+        }
+        if (granted) item {
+            Text("결제·입출금 알림은 기기 내부에서만 처리·저장하며 외부 서버로 전송하지 않습니다.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
         item {
             SettingsGroup("자동 입력") {
