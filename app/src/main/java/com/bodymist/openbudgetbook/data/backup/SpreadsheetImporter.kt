@@ -47,6 +47,15 @@ data class ImportedLedgerRecord(
 
 private fun String.key() = trim().lowercase()
 private fun Pair<String, CategoryType>.key() = first.key() to second
+private val categoryPrefix = Regex("""^[\p{S}\p{M}\p{Z}\s\u200D]+""")
+private fun String.withoutSymbols() = replaceFirst(categoryPrefix, "").ifBlank { this }
+
+private fun Pair<String, CategoryType>.lookupKey(categories: Map<Pair<String, CategoryType>, Long>): Pair<String, CategoryType> {
+    val exact = key()
+    if (exact in categories) return exact
+    val plain = first.withoutSymbols().key() to second
+    return if (plain in categories) plain else exact
+}
 
 class SpreadsheetImportPreview internal constructor(
     val sourceFormatLabel: String,
@@ -90,7 +99,9 @@ class SpreadsheetImporter(private val database: BudgetDatabase) {
                     for (name in listOfNotNull(row.account, row.toAccount)) {
                         if (name.key() !in accounts) newAccounts.putIfAbsent(name.key(), name)
                     }
-                    row.categoryPair?.let { if (it.key() !in categories) newCategories.putIfAbsent(it.key(), it) }
+                    row.categoryPair?.let {
+                        if (it.lookupKey(categories) !in categories) newCategories.putIfAbsent(it.key(), it)
+                    }
                 }
                 SpreadsheetImportPreview(format, table.records, table.skipped, table.transferIns,
                     newAccounts.values.toList(), newCategories.values.toList(), duplicates(table.records, accounts))
@@ -126,11 +137,12 @@ class SpreadsheetImporter(private val database: BudgetDatabase) {
             if (index in skipped) continue
             capacity = remainingCapacity(capacity, row.amount)
             val categoryId = row.categoryPair?.let { pair ->
-                categories.getOrPut(pair.key()) {
+                categories.getOrPut(pair.lookupKey(categories)) {
                     val (name, type) = pair
                     val defaults = if (type == CategoryType.INCOME) DatabaseSeeder.INCOME_CATEGORIES
                         else DatabaseSeeder.EXPENSE_CATEGORIES
-                    val style = defaults.firstOrNull { it.name == name } ?: defaults.last()
+                    val style = defaults.firstOrNull { it.name == name }
+                        ?: defaults.firstOrNull { it.name == name.withoutSymbols() } ?: defaults.last()
                     database.categoryDao().insert(CategoryEntity(name = name, type = type,
                         iconKey = style.iconKey, colorHex = style.colorHex, sortOrder = categories.size))
                 }
@@ -272,7 +284,9 @@ private class TableParser(private val zone: ZoneId) {
         }
         val subcategory = field(schema.subcategory)
         val title = text(schema.title)
-        val memo = text(schema.memo)
+        val tags = field(schema.tags)
+        val memo = if (tags.isEmpty()) text(schema.memo) else
+            listOf(text(schema.memo), tags).filter { it.isNotBlank() }.joinToString("\n")
         val note = if (title.isNotBlank() && subcategory.isNotBlank()) {
             listOf(memo, "[$subcategory]").filter { it.isNotBlank() }.joinToString(" ")
         } else memo
@@ -285,7 +299,10 @@ private class TableParser(private val zone: ZoneId) {
     }
 
     private class Columns(header: List<String>) {
-        private val indices = header.withIndex().associate { it.value to it.index }
+        // 편한가계부의 두 번째 자산 열은 계좌명이 아닌 금액이다.
+        private val indices = mutableMapOf<String, Int>().apply {
+            header.forEachIndexed { index, name -> putIfAbsent(name, index) }
+        }
         private fun column(vararg aliases: String) = aliases.firstNotNullOfOrNull { indices[it] } ?: -1
         val date = column("날짜", "일자", "date")
         val account = column("자산", "계좌", "결제수단", "account")
@@ -295,6 +312,7 @@ private class TableParser(private val zone: ZoneId) {
         val amount = column("금액(원화)", "원화", "krw", "금액", "amount")
         val type = column("수입/지출", "타입", "유형", "구분", "income/expense", "type")
         val memo = column("메모", "설명", "description", "memo")
+        val tags = column("태그", "tags")
         val destination = column("입금자산")
         val installments = column("할부")
         val selfExport = destination >= 0 && installments >= 0 && column("출처") >= 0

@@ -2,6 +2,7 @@ package com.bodymist.openbudgetbook.data.backup
 
 import androidx.room.Room
 import com.bodymist.openbudgetbook.data.db.*
+import com.bodymist.openbudgetbook.data.seed.DatabaseSeeder
 import com.bodymist.openbudgetbook.ui.common.DateFormatters
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -12,6 +13,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.charset.Charset
 import java.time.LocalDateTime
 import java.util.zip.ZipEntry
@@ -152,6 +155,96 @@ class SpreadsheetImporterTest {
             }
         }
     }.toByteArray()
+
+    // 합성 ZIP의 각 데이터 설명자에서 두 크기를 64비트로 늘리고 중앙 디렉터리 위치를 보정한다.
+    private fun streamingZip(vararg files: Pair<String, String>): ByteArray {
+        val bytes = zip(*files)
+        val source = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        val output = ByteBuffer.allocate(bytes.size + files.size * 8).order(ByteOrder.LITTLE_ENDIAN)
+        val end = bytes.size - 22
+        val directory = source.getInt(end + 16)
+        var entry = directory
+        for ((path, _) in files) {
+            val offset = source.getInt(entry + 42)
+            val descriptor = offset + 30 + path.length + source.getInt(entry + 20)
+            check(source.getInt(descriptor) == 0x08074b50)
+            source.putInt(entry + 42, output.position())
+            source.putShort(offset + 4, 45)
+            source.putShort(offset + 6, 8)
+            source.putShort(entry + 8, 8)
+            output.put(bytes, offset, descriptor + 8 - offset)
+            output.putLong(source.getInt(descriptor + 8).toLong())
+            output.putLong(source.getInt(descriptor + 12).toLong())
+            entry += 46 + path.length
+        }
+        source.putInt(end + 16, output.position())
+        return output.put(bytes, directory, bytes.size - directory).array()
+    }
+
+    @Test fun streamingXlsxUsesFirstAccountAndMatchesExistingCategories() = runBlocking {
+        DatabaseSeeder(db).seedIfNeeded()
+        val labels = "날짜,자산,분류,소분류,내용,KRW,수입/지출,태그,메모,금액,화폐,자산".split(",")
+        val strings = labels + listOf("합성통장", "🍜 식비", "☕커피", "합성지갑", "지출", "이체출금")
+        fun row(n: Int, category: Int, type: Int) = """
+            <row r="$n"><c r="A$n" t="n"><v>46382.660238020835</v></c>
+            <c r="B$n" t="s"><v>12</v></c><c r="C$n" t="s"><v>$category</v></c>
+            <c r="D$n" t="b"><v>1</v></c><c r="E$n" t="e"><v>#N/A</v></c>
+            <c r="F$n" t="n"><v>50000.0</v></c><c r="G$n" t="s"><v>$type</v></c>
+            <c r="H$n" t="str"><v>#시험</v></c><c r="I$n" t="inlineStr"><is><t>기록</t></is></c>
+            <c r="L$n" t="n"><v>50000.0</v></c></row>
+        """
+        val cells = labels.indices.joinToString("") { """<c t="s"><v>$it</v></c>""" }
+        val file = streamingZip(
+            "xl/worksheets/sheet1.xml" to "<worksheet><sheetData><row>$cells</row>" +
+                row(2, 13, 16) + row(3, 14, 16) + row(4, 15, 17) + "</sheetData></worksheet>",
+            "xl/workbook.xml" to """<workbook xmlns:r="urn:relations"><sheets><sheet r:id="rId1"/></sheets></workbook>""",
+            "xl/_rels/workbook.xml.rels" to """<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>""",
+            "xl/sharedStrings.xml" to strings.joinToString("", "<sst>", "</sst>") { "<si><t>$it</t></si>" },
+        )
+        val data = importer.previewImport(file.inputStream())
+        assertEquals(0, data.skippedRowCount)
+        assertEquals(listOf("합성통장", "합성지갑"), data.newAccountNames)
+        assertEquals(listOf("☕커피" to CategoryType.EXPENSE), data.newCategoryPairs)
+        assertEquals("합성지갑", data.records.single { it.type == TransactionType.TRANSFER }.toAccount)
+        val first = data.records.first()
+        assertEquals(50000L, first.amount)
+        assertEquals("기록\n#시험", first.memo)
+        assertEquals("", first.title)
+        assertEquals(LocalDateTime.of(2026, 12, 26, 15, 50, 44, 565000000), DateFormatters.toLocalDateTime(first.dateEpochMillis))
+        assertEquals(3, importer.executeImport(data).insertedCount)
+        val categories = db.categoryDao().getAll().associate { it.id to it.name }
+        assertEquals(setOf("식비", "☕커피"), db.transactionDao().getAll().mapNotNull { categories[it.categoryId] }.toSet())
+    }
+
+    @Test fun decoratedCategoryKeepsItsNameAndStyleAndWinsOverPlainMatch() = runBlocking {
+        val decorated = line.replace("식비", "🍜 식비")
+        importer.executeImport(preview("$header\n$decorated\n$line"))
+        val category = db.categoryDao().getAll().single { it.name == "🍜 식비" }
+        val style = DatabaseSeeder.EXPENSE_CATEGORIES.first { it.name == "식비" }
+        assertEquals(style.iconKey, category.iconKey)
+        assertEquals(style.colorHex, category.colorHex)
+        val next = preview("$header\n" + decorated.replace("점심", "저녁"))
+        assertTrue(next.newCategoryPairs.isEmpty())
+        importer.executeImport(next)
+        assertEquals(category.id, db.transactionDao().getAll().single { it.title == "저녁" }.categoryId)
+    }
+
+    @Test fun parserCloseDoesNotCloseArchiveAndLimitStillApplies() {
+        val file = zip("first" to "abc", "second" to "de")
+        java.util.zip.ZipInputStream(file.inputStream()).use { archive ->
+            assertEquals("first", archive.nextEntry.name)
+            XlsxSheetReader.LimitedInput(archive, 3).use { assertEquals("abc", it.readBytes().decodeToString()) }
+            assertEquals("second", archive.nextEntry.name)
+            assertThrows(ImportSizeException::class.java) { XlsxSheetReader.LimitedInput(archive, 1).readBytes() }
+        }
+    }
+
+    @Test fun rejectsDocumentTypeBeforeReadingCells() {
+        val xml = """<!DOCTYPE worksheet [<!ENTITY x "abc">]><worksheet><row/></worksheet>"""
+        assertThrows(IllegalArgumentException::class.java) {
+            XlsxSheetReader.read(zip("xl/worksheets/sheet1.xml" to xml)) { fail() }
+        }
+    }
 
     @Test fun xlsxWithSparseRowsSharedRichTextAndSerialDate() = runBlocking {
         val sheet = """
